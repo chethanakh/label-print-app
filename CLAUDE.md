@@ -4,9 +4,24 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Status
 
-No application code exists yet: no `package.json`, build, lint or test setup. The source of truth is the build spec, [Spec/01. Requrement.md](Spec/01.%20Requrement.md) (the filename is misspelled and contains spaces, so quote it in shell commands). Read the relevant section before implementing anything; this file only summarises it.
+Milestone M1 is built and waiting for the user's hardware test (section 12 of the spec). Do not start M2 until the user reports the results. The source of truth is the build spec, [Spec/01. Requrement.md](Spec/01.%20Requrement.md) (the filename is misspelled and contains spaces, so quote it in shell commands). Read the relevant section before implementing anything; this file only summarises it.
 
-When milestone M1 scaffolds the project, replace this section with the real commands for dev, build, typecheck, lint, all tests and a single test.
+M1 keeps printer settings in a JSON file. SQLite, Konva, Zustand and SheetJS are not installed yet; they arrive with the milestones that need them.
+
+## Commands
+
+```
+npm run dev          # run with hot reload
+npm run build        # production build into out/
+npm run typecheck
+npm run lint
+npm test             # unit tests (Vitest)
+npm run test:e2e     # builds, then drives the real app (Playwright)
+npx vitest run tests/core/label.test.ts -t "golden"   # one file, or one test by name
+UPDATE_GOLDEN=1 npm test    # rewrite tests/golden after an intended TSPL change
+```
+
+TypeScript stays on 6.x until `typescript-eslint` supports 7.
 
 ## What is being built
 

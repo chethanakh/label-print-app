@@ -8,12 +8,15 @@ import type { JobResult, PrintRequest } from "../../shared/ipc";
 import { Preview } from "./Preview";
 import { FieldForm } from "./FieldForm";
 import { PrinterForm } from "./PrinterForm";
+import { StartupScreen } from "./StartupScreen";
 import { loadFonts, rasterizeText } from "./text";
 
 const template = TemplateSchema.parse(templateJson);
 const stock = SEED_STOCKS.find((s) => s.id === template.stockId)!;
 // Load every font file up front: Latin, Sinhala and Tamil.
 const FONT_SAMPLE = "Aආஅ";
+// Loading is nearly instant; without a minimum the startup screen would only flicker.
+const STARTUP_MS = 1200;
 
 type Status = { tone: "info" | "good" | "bad"; text: string };
 
@@ -36,7 +39,11 @@ export function App() {
   const [status, setStatus] = useState<Status | null>(null);
 
   useEffect(() => {
-    Promise.all([window.api.getSettings(), loadFonts(FONT_SAMPLE)]).then(
+    Promise.all([
+      window.api.getSettings(),
+      loadFonts(FONT_SAMPLE),
+      new Promise((done) => setTimeout(done, STARTUP_MS)),
+    ]).then(
       ([settings]) => {
         setPrinter(settings.printer);
         setRecord((samples) => ({ ...samples, ...settings.values[template.id] }));
@@ -91,9 +98,7 @@ export function App() {
     }
   };
 
-  if (startupError)
-    return <p className="p-6 text-red-700">The app could not start: {startupError}</p>;
-  if (!printer) return <p className="p-6 text-slate-600">Loading…</p>;
+  if (startupError || !printer) return <StartupScreen error={startupError} />;
 
   const canTurn = template.rotate === 90;
 

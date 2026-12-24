@@ -2,6 +2,7 @@ import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import { createServer, type AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { APP_NAME } from "../../src/shared/app-name";
 import { _electron, expect, test, type ElectronApplication, type Page } from "@playwright/test";
 
 let app: ElectronApplication;
@@ -22,6 +23,16 @@ test.afterEach(async () => {
   await app.close();
   await rm(folder, { recursive: true, force: true });
   expect(problems).toEqual([]);
+});
+
+test("starts with the logo and name", async () => {
+  expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.getTitle())).toBe(APP_NAME);
+  await page.reload();
+  await expect(page.getByRole("heading", { name: APP_NAME })).toBeVisible();
+  const logo = page.getByAltText("Oreka Products");
+  await expect.poll(() => logo.evaluate((img) => (img as unknown as { naturalWidth: number }).naturalWidth)).toBe(512);
+  await page.screenshot({ path: "test-results/startup.png" });
+  await expect(page.getByLabel("Label preview")).toBeVisible();
 });
 
 test("prints the Watalappan label to the virtual printer and exports it", async () => {

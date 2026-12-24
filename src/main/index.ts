@@ -1,14 +1,18 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { app, BrowserWindow, dialog, ipcMain, shell } from "electron";
+import icon from "../../resources/icon.png?asset";
+import { APP_NAME } from "../shared/app-name";
 import { PrintRequestSchema, SettingsSchema, type JobResult } from "../shared/ipc";
 import { CHANNELS } from "../shared/ipc-channels";
 import { buildJob, sendToPrinter } from "./printing/jobs";
 import { safeFileName, writeVirtual } from "./printing/virtual";
 import { readSettings, writeSettings } from "./settings";
 
-// Lets the end-to-end tests run without touching real settings.
-if (process.env.LABEL_APP_USER_DATA) app.setPath("userData", process.env.LABEL_APP_USER_DATA);
+// Electron names the settings folder after the app, so fix the folder before renaming the app.
+// The variable lets the end-to-end tests run without touching real settings.
+app.setPath("userData", process.env.LABEL_APP_USER_DATA || join(app.getPath("appData"), "label-print-app"));
+app.setName(APP_NAME);
 
 const settingsPath = () => join(app.getPath("userData"), "settings.json");
 const virtualFolder = () => join(app.getPath("userData"), "virtual-printer");
@@ -71,7 +75,9 @@ function createWindow() {
     height: 820,
     minWidth: 960,
     minHeight: 600,
-    title: "Label Print",
+    title: APP_NAME,
+    icon,
+    backgroundColor: "#f1f5f9",
     webPreferences: {
       preload: join(__dirname, "../preload/index.js"),
       contextIsolation: true,
@@ -79,6 +85,9 @@ function createWindow() {
       sandbox: true,
     },
   });
+  // Keep APP_NAME as the title instead of taking one from the page.
+  window.on("page-title-updated", (event) => event.preventDefault());
+  app.dock?.setIcon(icon);
   window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   window.webContents.on("will-navigate", (event) => event.preventDefault());
   registerIpc(window);

@@ -1,4 +1,4 @@
-# Label Print
+# Oreka Label Dispatcher
 
 A Windows desktop app for designing barcode labels and printing them on TSC printers that use TSPL.
 

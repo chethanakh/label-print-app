@@ -2,7 +2,7 @@
 
 A Windows desktop app for designing barcode labels and printing them on TSC printers that use TSPL.
 
-**Current state:** the app prints four labels, Watalappan, Watalappan (Loku), තැටි (Dates) and තැටි (Price), on 50 mm round stock. The label designer, Excel import and installer come later. Printing has not been tested on a real printer yet.
+**Current state:** the app prints four labels, Watalappan, Watalappan (Loku), තැටි (Dates) and තැටි (Price), on 50 mm round stock. The label designer and Excel import come later. Printing has not been tested on a real printer yet.
 
 ## Run the app
 
@@ -16,6 +16,15 @@ npm run dev
 `npm install` also downloads Electron, so it needs an internet connection.
 
 The app runs on Windows, and on macOS for development. USB printing works only on Windows.
+
+## Open with a double-click
+
+These versions do not need Node.js or a terminal.
+
+- **Windows:** on GitHub, open **Actions**, then **Windows installer**, then the latest run. Download **Oreka-Label-Dispatcher-Windows** at the bottom, unzip it and run the setup `.exe`. It adds a desktop shortcut. The installer is not signed, so Windows may warn about it: click **More info**, then **Run anyway**.
+- **Mac:** run `npm run dist:mac`, then open **Oreka Label Dispatcher** in `dist/mac-arm64/`. You can drag it to Applications.
+
+GitHub builds the installer on every push to `main`. To build it by hand, use **Run workflow** on the same page.
 
 ## Print a label
 
@@ -61,6 +70,8 @@ The designs are in [resources/templates/](resources/templates/), one file per la
 | `npm run dev` | Runs the app and reloads on changes |
 | `npm run build` | Builds the app into `out/` |
 | `npm start` | Runs the built app |
+| `npm run dist:mac` | Builds the Mac app into `dist/` |
+| `npm run dist:win` | Builds the Windows installer into `dist/`. Run it on Windows |
 | `npm run typecheck` | Checks types |
 | `npm run lint` | Checks code style |
 | `npm test` | Runs the unit tests |

@@ -1,0 +1,23 @@
+appId: com.oreka.label-dispatcher
+productName: Oreka Label Dispatcher
+directories:
+  output: dist
+files:
+  - out/**
+  - resources/icon.png
+npmRebuild: false
+mac:
+  target: dir
+  # Signed for this computer only. Sharing the Mac app needs an Apple Developer ID.
+  identity: "-"
+  icon: resources/icon.png
+  category: public.app-category.business
+win:
+  target:
+    - target: nsis
+      arch: x64
+  icon: resources/icon.png
+nsis:
+  oneClick: true
+  createDesktopShortcut: always
+  artifactName: Oreka-Label-Dispatcher-Setup-${version}.${ext}

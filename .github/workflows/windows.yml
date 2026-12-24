@@ -1,0 +1,31 @@
+name: Windows installer
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    # Build on Windows: npm installs the USB printing library only for the system it runs on.
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npm run dist:win
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Oreka-Label-Dispatcher-Windows
+          path: dist/*.exe
+          if-no-files-found: error

@@ -20,6 +20,8 @@ npm run lint
 npm test             # unit tests (Vitest)
 npm run test:e2e     # builds, then drives the real app (Playwright)
 npx vitest run tests/core/label.test.ts -t "golden"   # one file, or one test by name
+npm run dist:mac     # double-click Mac app in dist/
+npm run dist:win     # Windows installer; run on Windows (GitHub Actions does this on push to main)
 UPDATE_GOLDEN=1 npm test    # rewrite tests/golden after an intended TSPL change
 ```
 

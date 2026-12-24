@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import watalappanJson from "../../../resources/templates/watalappan.label.json";
 import lokuJson from "../../../resources/templates/watalappan-loku.label.json";
 import tatiJson from "../../../resources/templates/tati-dates.label.json";
+import tatiPriceJson from "../../../resources/templates/tati-price.label.json";
 import { buildLabel } from "../../core/build";
 import { checkField, sampleRecord } from "../../core/data";
 import { PrinterSchema, TemplateSchema, type Printer } from "../../core/model";
@@ -13,7 +14,7 @@ import { PrinterForm } from "./PrinterForm";
 import { StartupScreen } from "./StartupScreen";
 import { loadFonts, rasterizeText } from "./text";
 
-const TEMPLATES = [watalappanJson, lokuJson, tatiJson].map((json) => TemplateSchema.parse(json));
+const TEMPLATES = [watalappanJson, lokuJson, tatiJson, tatiPriceJson].map((json) => TemplateSchema.parse(json));
 // Load every font file up front: Latin, Sinhala and Tamil.
 const FONT_SAMPLE = "Aආஅ";
 // Loading is nearly instant; without a minimum the startup screen would only flicker.

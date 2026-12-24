@@ -90,11 +90,17 @@ test("switches labels and keeps the values of each", async () => {
   await expect(page.getByLabel("Batch")).toHaveValue("9001");
   await pick.selectOption("Watalappan (Loku)");
   await expect(page.getByLabel("Batch")).toHaveValue("77");
-  await pick.selectOption("Tati (Dates)");
+  await pick.selectOption("තැටි (Dates)");
   await expect(page.getByLabel("Batch")).toHaveValue("8126");
   await expect(page.getByLabel("Barcode")).toHaveCount(0);
   await expect(page.getByText(/Warning:|Cannot print:/)).toHaveCount(0);
   await page.screenshot({ path: "test-results/tati.png" });
+  await pick.selectOption("තැටි (Price)");
+  await expect(page.getByLabel("Price")).toHaveValue("2750");
+  await expect(page.getByText(/Warning:|Cannot print:/)).toHaveCount(0);
+  await page.screenshot({ path: "test-results/tati-price.png" });
+  await page.getByRole("button", { name: "Print to virtual printer" }).click();
+  await expect(page.getByRole("status")).toContainText("තැටි _Price_.prn");
 });
 
 test("blocks printing while a setting is invalid", async () => {

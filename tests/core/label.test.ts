@@ -8,7 +8,7 @@ import { rasterize } from "../../src/core/raster";
 import { mergeBitmaps, placeOnRoll, type PlacedLabel } from "../../src/core/transform";
 import { generateTspl } from "../../src/core/tspl";
 import { checkLayout, checkStock } from "../../src/core/validate";
-import { fakeText, interpretTspl, loku, masterLabel, printer, round50, stock2up, stock4x6, tati, watalappan } from "../helpers";
+import { fakeText, interpretTspl, loku, masterLabel, printer, round50, stock2up, stock4x6, tati, tatiPrice, watalappan } from "../helpers";
 
 const tspl = (label: PlacedLabel, p: Printer = printer, stock = stock4x6) =>
   generateTspl(stock, p, [{ ops: label.ops, copies: 1 }]);
@@ -109,6 +109,14 @@ describe.each([
   });
   it("matches the golden file", () => golden(goldenFile, tspl(label, printer, round50)));
   it("prints exactly what the preview shows", () => expectSameAsPreview(label));
+});
+
+describe("price label", () => {
+  const price = (PRICE: string) => buildLabel(tatiPrice, round50, printer, fakeText, { PRICE, WEIGHT: "8kg" });
+  it("matches the golden file", () => golden("tati-price-203.prn", tspl(price("2750"), printer, round50)));
+  it("prints exactly what the preview shows", () => expectSameAsPreview(price("2750")));
+  it.each(["", "Rs.2750", "2,750", "123456"])("blocks the price %j", (value) =>
+    expect(price(value).issues.some((i) => i.level === "block")).toBe(true));
 });
 
 describe("round labels and circles", () => {

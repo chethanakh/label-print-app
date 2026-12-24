@@ -27,11 +27,15 @@ test.afterEach(async () => {
 
 test("starts with the logo and name", async () => {
   expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.getTitle())).toBe(APP_NAME);
+  // A fake clock holds the startup screen open, so a slow computer cannot miss it.
+  await page.clock.install({ time: 0 });
+  await page.clock.pauseAt(1000);
   await page.reload();
   await expect(page.getByRole("heading", { name: APP_NAME })).toBeVisible();
   const logo = page.getByAltText("Oreka Products");
   await expect.poll(() => logo.evaluate((img) => (img as unknown as { naturalWidth: number }).naturalWidth)).toBe(512);
   await page.screenshot({ path: "test-results/startup.png" });
+  await page.clock.runFor(2000);
   await expect(page.getByLabel("Label preview")).toBeVisible();
 });
 
@@ -69,6 +73,23 @@ test("sends typed values over the network and remembers them", async () => {
   await page.reload();
   await expect(page.getByLabel("Printer address")).toHaveValue("127.0.0.1");
   await expect(page.getByLabel("Batch")).toHaveValue("9001");
+});
+
+test("switches labels and keeps the values of each", async () => {
+  const pick = page.getByRole("combobox", { name: "Label", exact: true });
+  await page.getByLabel("Batch").fill("9001");
+  await pick.selectOption("Watalappan (Loku)");
+  await expect(page.getByLabel("Price")).toHaveCount(0);
+  await expect(page.getByLabel("Barcode")).toHaveValue("4567285");
+  await expect(page.getByText(/Warning:|Cannot print:/)).toHaveCount(0);
+  await page.screenshot({ path: "test-results/loku.png" });
+  await page.getByLabel("Batch").fill("77");
+  await page.getByRole("button", { name: "Print to virtual printer" }).click();
+  await expect(page.getByRole("status")).toContainText("Saved");
+  await page.reload();
+  await expect(page.getByLabel("Batch")).toHaveValue("9001");
+  await pick.selectOption("Watalappan (Loku)");
+  await expect(page.getByLabel("Batch")).toHaveValue("77");
 });
 
 test("blocks printing while a setting is invalid", async () => {

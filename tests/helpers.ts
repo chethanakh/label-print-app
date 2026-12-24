@@ -1,5 +1,6 @@
 import masterLabelJson from "./fixtures/master-label.label.json";
 import watalappanJson from "../resources/templates/watalappan.label.json";
+import lokuJson from "../resources/templates/watalappan-loku.label.json";
 import type { TextRasterizer } from "../src/core/layout";
 import { TemplateSchema, type LabelStock } from "../src/core/model";
 import type { DrawOp } from "../src/core/ops";
@@ -8,6 +9,7 @@ import { DEFAULT_PRINTER, SEED_STOCKS } from "../src/core/seeds";
 
 export const masterLabel = TemplateSchema.parse(masterLabelJson);
 export const watalappan = TemplateSchema.parse(watalappanJson);
+export const loku = TemplateSchema.parse(lokuJson);
 export const round50 = SEED_STOCKS.find((s) => s.id === watalappan.stockId)!;
 export const stock4x6: LabelStock = {
   id: "stock-4x6in", name: "4 x 6 in", widthMm: 101.6, heightMm: 152.4, gapMm: 3, columns: 1, columnGapMm: 0,

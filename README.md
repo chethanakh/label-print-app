@@ -2,7 +2,7 @@
 
 A Windows desktop app for designing barcode labels and printing them on TSC printers that use TSPL.
 
-**Current state:** the app prints one label, Watalappan, on 50 mm round stock. The label designer, Excel import and installer come later. Printing has not been tested on a real printer yet.
+**Current state:** the app prints two labels, Watalappan and Watalappan (Loku), on 50 mm round stock. The label designer, Excel import and installer come later. Printing has not been tested on a real printer yet.
 
 ## Run the app
 
@@ -19,7 +19,7 @@ The app runs on Windows, and on macOS for development. USB printing works only o
 
 ## Print a label
 
-1. Under **Watalappan**, type the MFD and EXP dates, batch number, barcode number, price and weight. The app remembers the last values, so check the dates every time.
+1. Under **Label**, choose the label, then type its dates, batch number and barcode number. Watalappan also has a price and weight. The app remembers the last values of each label, so check the dates every time.
 2. Under **Printer**, choose a connection:
    - **Network:** enter the printer's IP address. The port is normally 9100.
    - **USB (Windows printer):** choose the printer. Its Windows driver must be installed.
@@ -47,7 +47,7 @@ If everything is shifted, adjust **Offset X** and **Offset Y**. The 3 mm gap bet
 
 ## Change the fixed text
 
-The design is in [resources/templates/watalappan.label.json](resources/templates/watalappan.label.json). Positions and sizes are in millimetres.
+The designs are in [resources/templates/](resources/templates/), one file per label. Positions and sizes are in millimetres.
 
 ## Development
 

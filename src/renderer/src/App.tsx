@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import templateJson from "../../../resources/templates/watalappan.label.json";
+import watalappanJson from "../../../resources/templates/watalappan.label.json";
+import lokuJson from "../../../resources/templates/watalappan-loku.label.json";
 import { buildLabel } from "../../core/build";
 import { checkField, sampleRecord } from "../../core/data";
 import { PrinterSchema, TemplateSchema, type Printer } from "../../core/model";
@@ -11,8 +12,7 @@ import { PrinterForm } from "./PrinterForm";
 import { StartupScreen } from "./StartupScreen";
 import { loadFonts, rasterizeText } from "./text";
 
-const template = TemplateSchema.parse(templateJson);
-const stock = SEED_STOCKS.find((s) => s.id === template.stockId)!;
+const TEMPLATES = [watalappanJson, lokuJson].map((json) => TemplateSchema.parse(json));
 // Load every font file up front: Latin, Sinhala and Tamil.
 const FONT_SAMPLE = "Aආஅ";
 // Loading is nearly instant; without a minimum the startup screen would only flicker.
@@ -31,12 +31,21 @@ function describe(action: "print" | "virtual" | "export", result: JobResult): St
 export function App() {
   const [printer, setPrinter] = useState<Printer | null>(null);
   const [startupError, setStartupError] = useState<string | null>(null);
-  const [record, setRecord] = useState(() => sampleRecord(template.fields));
+  const [templateId, setTemplateId] = useState(TEMPLATES[0]!.id);
+  /** Last typed values of every label, by template id. */
+  const [values, setValues] = useState<Record<string, Record<string, string>>>({});
   const [upright, setUpright] = useState(true);
   const [actualSize, setActualSize] = useState(false);
   const [copies, setCopies] = useState("1");
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<Status | null>(null);
+
+  const template = TEMPLATES.find((t) => t.id === templateId)!;
+  const stock = SEED_STOCKS.find((s) => s.id === template.stockId)!;
+  const record = useMemo(
+    () => ({ ...sampleRecord(template.fields), ...values[template.id] }),
+    [template, values],
+  );
 
   useEffect(() => {
     Promise.all([
@@ -46,7 +55,7 @@ export function App() {
     ]).then(
       ([settings]) => {
         setPrinter(settings.printer);
-        setRecord((samples) => ({ ...samples, ...settings.values[template.id] }));
+        setValues(settings.values);
       },
       (e: unknown) => setStartupError(String(e)),
     );
@@ -61,7 +70,7 @@ export function App() {
 
   const label = useMemo(
     () => validPrinter && buildLabel(template, stock, validPrinter, rasterizeText, record),
-    [record, validPrinter],
+    [template, stock, record, validPrinter],
   );
   const fieldErrors = Object.fromEntries(
     template.fields.map((f) => [f.key, checkField(f, record[f.key] ?? "")]),
@@ -71,10 +80,10 @@ export function App() {
   const copiesOk = copyCount >= 1 && copyCount <= 9999;
   const blocked = !label || !copiesOk || label.issues.some((i) => i.level === "block") || Object.values(fieldErrors).some(Boolean);
 
-  const save = (nextPrinter: Printer, nextRecord: Record<string, string>) => {
+  const save = (nextPrinter: Printer, nextValues: typeof values) => {
     if (PrinterSchema.safeParse(nextPrinter).success)
       window.api
-        .saveSettings({ printer: nextPrinter, values: { [template.id]: nextRecord } })
+        .saveSettings({ printer: nextPrinter, values: nextValues })
         .catch((e: unknown) => setStatus({ tone: "bad", text: `Settings not saved: ${String(e)}` }));
   };
 
@@ -106,15 +115,32 @@ export function App() {
     <div className="grid h-screen grid-cols-[300px_1fr] bg-slate-100 text-sm text-slate-900">
       <aside className="space-y-6 overflow-y-auto border-r border-slate-300 bg-slate-50 p-4">
         <section className="space-y-2">
-          <h2 className="font-semibold">{template.name}</h2>
+          <label htmlFor="template" className="block font-semibold">
+            Label
+          </label>
+          <select
+            id="template"
+            value={templateId}
+            onChange={(e) => {
+              setTemplateId(e.target.value);
+              setStatus(null);
+            }}
+          >
+            {TEMPLATES.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.name}
+              </option>
+            ))}
+          </select>
           <p className="text-slate-600">Prints on {stock.name}</p>
           <FieldForm
             fields={template.fields}
             record={record}
             errors={fieldErrors}
             onChange={(next) => {
-              setRecord(next);
-              save(printer, next);
+              const nextValues = { ...values, [template.id]: next };
+              setValues(nextValues);
+              save(printer, nextValues);
             }}
           />
         </section>
@@ -122,7 +148,7 @@ export function App() {
           <h2 className="font-semibold">Printer</h2>
           <PrinterForm printer={printer} invalid={invalid} onChange={(next) => {
               setPrinter(next);
-              save(next, record);
+              save(next, values);
             }} />
         </section>
       </aside>

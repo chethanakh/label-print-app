@@ -2,6 +2,7 @@ import bwipjs from "bwip-js/generic";
 import { describe, expect, it } from "vitest";
 import { code39Runs, code39Width, isCode39Ratio } from "../../src/core/code39";
 import { resolveValue } from "../../src/core/data";
+import { formatDate, oneMonthAfter, setField } from "../../src/core/dates";
 import { code128Bitmap, code2dBitmap } from "../../src/core/encode";
 import type { FieldDef, Rotation } from "../../src/core/model";
 import { barcodeAnchor, rotateBitmap90, rotateOps90 } from "../../src/core/transform";
@@ -16,6 +17,26 @@ describe("units", () => {
   ])("converts mm at %i dpi", (dpi, fourInches, fiftyMm) => {
     expect(toDots(101.6, dpi)).toBe(fourInches);
     expect(toDots(50, dpi)).toBe(fiftyMm);
+  });
+});
+
+describe("dates", () => {
+  it("writes the local date", () => expect(formatDate(new Date(2026, 0, 5))).toBe("2026.01.05"));
+  it.each([
+    ["2026.09.05", "2026.10.05"],
+    ["2026.12.07", "2027.01.07"],
+    ["2027.01.31", "2027.02.28"],
+    ["2028.01.31", "2028.02.29"],
+    ["2026.12.31", "2027.01.31"],
+    ["2026.02.31", null],
+    ["2026.1", null],
+  ])("one month after %s is %s", (from, to) => expect(oneMonthAfter(from)).toBe(to));
+  it("sets EXP only from a complete MFD", () => {
+    const record = { MFD: "", EXP: "2026.01.01" };
+    expect(setField(record, "MFD", "2026.12.0").EXP).toBe("2026.01.01");
+    expect(setField(record, "MFD", "2026.12.07").EXP).toBe("2027.01.07");
+    expect(setField(record, "EXP", "2027.03.01")).toEqual({ MFD: "", EXP: "2027.03.01" });
+    expect(setField({ MFD: "" }, "MFD", "2026.12.07")).toEqual({ MFD: "2026.12.07" });
   });
 });
 

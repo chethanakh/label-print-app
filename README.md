@@ -19,16 +19,21 @@ The app runs on Windows, and on macOS for development. USB printing works only o
 
 ## Print a label
 
-1. Under **Label**, choose the label, then fill in the values it asks for. The app remembers the last values of each label, so check the dates every time.
-2. Under **Printer**, choose a connection:
+1. Under **Choose a label**, click the picture of the label.
+2. Fill in **Label details**. **Set to today** fills in the manufacture date. Entering a manufacture date also sets the expiry date to 1 month later, which you can still change. The app remembers the last values of each label, so check the dates every time.
+3. The printer in use is shown at the bottom left. To choose or change it, click **Printer settings**, then **Save**:
    - **Network:** enter the printer's IP address. The port is normally 9100.
    - **USB (Windows printer):** choose the printer. Its Windows driver must be installed.
-3. Set **Resolution** to match the printer (203, 300 or 600 dpi). A wrong value prints at the wrong size.
+   - Set **Resolution** to match the printer (203, 300 or 600 dpi). A wrong value prints at the wrong size.
 4. Click **Print**.
+
+**Previous entries** lists the values you printed or exported before with this label, newest first. Click one to use it again. The app keeps the last 1,000 per label.
 
 "Sent to printer" means the data was sent. Check that the label really came out.
 
 ### Without a printer
+
+These are under **More printer actions**, at the top right:
 
 - **Print to virtual printer** saves the exact printer data as a `.prn` file. **Open virtual printer folder** shows the files.
 - **Export .prn** saves the same data to a place you choose.
@@ -43,7 +48,7 @@ Load the 50 mm round roll, then print the label over both network and USB.
 - [ ] The Sinhala text is readable
 - [ ] Network and USB give the same result
 
-If everything is shifted, adjust **Offset X** and **Offset Y**. The 3 mm gap between labels is an example value and may not match your roll.
+If everything is shifted, adjust **Offset X** and **Offset Y** in **Printer settings**. The 3 mm gap between labels is an example value and may not match your roll.
 
 ## Change the fixed text
 

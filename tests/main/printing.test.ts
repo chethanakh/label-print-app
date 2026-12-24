@@ -1,8 +1,8 @@
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer, type AddressInfo, type Server, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildLabel } from "../../src/core/build";
 import { DEFAULT_PRINTER } from "../../src/core/seeds";
 import { buildJob, enqueue, sendToPrinter } from "../../src/main/printing/jobs";
@@ -10,6 +10,7 @@ import { sendToNetwork } from "../../src/main/printing/network";
 import { sendToSpooler, type Winspool } from "../../src/main/printing/spooler";
 import { writeVirtual } from "../../src/main/printing/virtual";
 import { readSettings, writeSettings } from "../../src/main/settings";
+import { addEntry } from "../../src/shared/history";
 import { PrintRequestSchema } from "../../src/shared/ipc";
 import { fakeText, masterLabel, printer, stock4x6 } from "../helpers";
 
@@ -155,10 +156,32 @@ it("writes the exact bytes to the virtual printer without overwriting", async ()
 
 it("saves settings and falls back to defaults", async () => {
   const path = join(await tempFolder(), "a", "settings.json");
-  expect(await readSettings(path)).toEqual({ printer: DEFAULT_PRINTER, values: {} });
-  const changed = { printer: { ...printer, density: 12 }, values: { a: { MFD: "2026.12.07" } } };
+  expect(await readSettings(path)).toEqual({ printer: DEFAULT_PRINTER, values: {}, history: {} });
+  const changed = { printer: { ...printer, density: 12 }, values: { a: { MFD: "2026.12.07" } },
+    history: { a: [{ usedAt: "2026-12-07T08:00:00.000Z", values: { MFD: "2026.12.07" } }] } };
   await writeSettings(path, changed);
   expect(await readSettings(path)).toEqual(changed);
+});
+
+it("reads settings saved before history existed", async () => {
+  const path = join(await tempFolder(), "settings.json");
+  await writeFile(path, JSON.stringify({ printer, values: { a: { MFD: "2026.12.07" } } }));
+  expect(await readSettings(path)).toEqual({ printer, values: { a: { MFD: "2026.12.07" } }, history: {} });
+});
+
+it("keeps a copy of settings it cannot read", async () => {
+  const path = join(await tempFolder(), "settings.json");
+  await writeFile(path, "{broken");
+  vi.spyOn(console, "error").mockImplementationOnce(() => {});
+  expect((await readSettings(path)).printer).toEqual(DEFAULT_PRINTER);
+  expect(await readFile(`${path}.unreadable`, "utf8")).toBe("{broken");
+});
+
+it("puts the newest entry first without repeating equal values", () => {
+  const entry = (n: number, BATCH: string) => ({ usedAt: new Date(n).toISOString(), values: { BATCH } });
+  const entries = [entry(2, "b"), entry(1, "a")];
+  expect(addEntry(entries, entry(3, "a"))).toEqual([entry(3, "a"), entry(2, "b")]);
+  expect(addEntry(entries, entry(3, "c"))).toHaveLength(3);
 });
 
 describe("IPC validation", () => {

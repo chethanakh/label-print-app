@@ -1,4 +1,4 @@
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { DEFAULT_PRINTER } from "../core/seeds";
 import { SettingsSchema, type Settings } from "../shared/ipc";
@@ -9,9 +9,12 @@ export async function readSettings(path: string): Promise<Settings> {
   try {
     return SettingsSchema.parse(JSON.parse(await readFile(path, "utf8")));
   } catch (e) {
-    if ((e as NodeJS.ErrnoException).code !== "ENOENT")
+    if ((e as NodeJS.ErrnoException).code !== "ENOENT") {
       console.error(`Ignoring unreadable settings in ${path}:`, e);
-    return { printer: DEFAULT_PRINTER, values: {} };
+      // The next save replaces the file, so keep a copy: it holds the user's earlier entries.
+      await copyFile(path, `${path}.unreadable`).catch(() => {});
+    }
+    return { printer: DEFAULT_PRINTER, values: {}, history: {} };
   }
 }
 

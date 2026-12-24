@@ -34,10 +34,16 @@ export const PrintRequestSchema = z.object({
 });
 export type PrintRequest = z.infer<typeof PrintRequestSchema>;
 
+const EntrySchema = z.object({ usedAt: z.iso.datetime(), values: z.record(z.string(), z.string()) });
+/** Field values that were printed or exported. */
+export type Entry = z.infer<typeof EntrySchema>;
+
 export const SettingsSchema = z.object({
   printer: PrinterSchema,
   /** The last typed field values, per template id. */
   values: z.record(z.string(), z.record(z.string(), z.string())).default({}),
+  /** Earlier entries per template id, newest first. */
+  history: z.record(z.string(), z.array(EntrySchema)).default({}),
 });
 export type Settings = z.infer<typeof SettingsSchema>;
 

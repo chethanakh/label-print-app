@@ -3,10 +3,10 @@ import type { DrawOp } from "../../core/ops";
 import { rasterize } from "../../core/raster";
 import { rotateBitmap90 } from "../../core/transform";
 
-type Props = { ops: DrawOp[]; width: number; height: number; upright: boolean; actualSize: boolean; round: boolean };
+type Props = { ops: DrawOp[]; width: number; height: number; upright: boolean; actualSize: boolean; round: boolean; thumbnail?: boolean };
 
 /** Shows the exact dots the printer will get. `upright` only turns the finished picture. */
-export function Preview({ ops, width, height, upright, actualSize, round }: Props) {
+export function Preview({ ops, width, height, upright, actualSize, round, thumbnail }: Props) {
   const ref = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -26,8 +26,8 @@ export function Preview({ ops, width, height, upright, actualSize, round }: Prop
   return (
     <canvas
       ref={ref}
-      aria-label="Label preview"
-      className={`m-auto bg-white shadow-md ${round ? "rounded-full" : ""} ${actualSize ? "" : "max-h-full max-w-full"}`}
+      aria-label={thumbnail ? undefined : "Label preview"}
+      className={`m-auto bg-white ${thumbnail ? "" : "shadow-md"} ${round ? "rounded-full" : ""} ${actualSize ? "" : "max-h-full max-w-full"}`}
     />
   );
 }

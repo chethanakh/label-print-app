@@ -1,17 +1,21 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import watalappanJson from "../../../resources/templates/watalappan.label.json";
 import lokuJson from "../../../resources/templates/watalappan-loku.label.json";
 import tatiJson from "../../../resources/templates/tati-dates.label.json";
 import tatiPriceJson from "../../../resources/templates/tati-price.label.json";
 import { buildLabel } from "../../core/build";
 import { checkField, sampleRecord } from "../../core/data";
-import { PrinterSchema, TemplateSchema, type Printer } from "../../core/model";
+import { TemplateSchema, type Printer } from "../../core/model";
 import { SEED_STOCKS } from "../../core/seeds";
-import type { JobResult, PrintRequest } from "../../shared/ipc";
+import { addEntry } from "../../shared/history";
+import type { JobResult, PrintRequest, Settings } from "../../shared/ipc";
+import { EntryList } from "./EntryList";
+import { MoreActions } from "./MoreActions";
 import { Preview } from "./Preview";
 import { FieldForm } from "./FieldForm";
-import { PrinterForm } from "./PrinterForm";
+import { PrinterDialog } from "./PrinterDialog";
 import { StartupScreen } from "./StartupScreen";
+import { TemplatePicker } from "./TemplatePicker";
 import { loadFonts, rasterizeText } from "./text";
 
 const TEMPLATES = [watalappanJson, lokuJson, tatiJson, tatiPriceJson].map((json) => TemplateSchema.parse(json));
@@ -30,12 +34,18 @@ function describe(action: "print" | "virtual" | "export", result: JobResult): St
   return { tone: "good", text: `Saved ${result.bytes} bytes to ${result.path}` };
 }
 
+/** What the user chose, or null while no printer is set up. */
+function printerName({ connection }: Printer): string | null {
+  return (connection.type === "network" ? connection.host.trim() : connection.printerName) || null;
+}
+
 export function App() {
-  const [printer, setPrinter] = useState<Printer | null>(null);
+  const [settings, setSettings] = useState<Settings | null>(null);
+  // Always the newest settings, so that a print that finishes late cannot save old values.
+  const latest = useRef<Settings | null>(null);
+  const [editingPrinter, setEditingPrinter] = useState(false);
   const [startupError, setStartupError] = useState<string | null>(null);
   const [templateId, setTemplateId] = useState(TEMPLATES[0]!.id);
-  /** Last typed values of every label, by template id. */
-  const [values, setValues] = useState<Record<string, Record<string, string>>>({});
   const [upright, setUpright] = useState(true);
   const [actualSize, setActualSize] = useState(false);
   const [copies, setCopies] = useState("1");
@@ -44,10 +54,9 @@ export function App() {
 
   const template = TEMPLATES.find((t) => t.id === templateId)!;
   const stock = SEED_STOCKS.find((s) => s.id === template.stockId)!;
-  const record = useMemo(
-    () => ({ ...sampleRecord(template.fields), ...values[template.id] }),
-    [template, values],
-  );
+  const printer = settings?.printer;
+  const typed = settings?.values[template.id];
+  const record = useMemo(() => ({ ...sampleRecord(template.fields), ...typed }), [template, typed]);
 
   useEffect(() => {
     Promise.all([
@@ -55,24 +64,17 @@ export function App() {
       loadFonts(FONT_SAMPLE),
       new Promise((done) => setTimeout(done, STARTUP_MS)),
     ]).then(
-      ([settings]) => {
-        setPrinter(settings.printer);
-        setValues(settings.values);
+      ([loaded]) => {
+        latest.current = loaded;
+        setSettings(loaded);
       },
       (e: unknown) => setStartupError(String(e)),
     );
   }, []);
 
-  const parsed = useMemo(() => (printer ? PrinterSchema.safeParse(printer) : null), [printer]);
-  const invalid = useMemo(
-    () => new Set(parsed?.error?.issues.map((issue) => String(issue.path[0])) ?? []),
-    [parsed],
-  );
-  const validPrinter = parsed?.success ? parsed.data : null;
-
   const label = useMemo(
-    () => validPrinter && buildLabel(template, stock, validPrinter, rasterizeText, record),
-    [template, stock, record, validPrinter],
+    () => printer && buildLabel(template, stock, printer, rasterizeText, record),
+    [template, stock, record, printer],
   );
   const fieldErrors = Object.fromEntries(
     template.fields.map((f) => [f.key, checkField(f, record[f.key] ?? "")]),
@@ -82,18 +84,22 @@ export function App() {
   const copiesOk = copyCount >= 1 && copyCount <= 9999;
   const blocked = !label || !copiesOk || label.issues.some((i) => i.level === "block") || Object.values(fieldErrors).some(Boolean);
 
-  const save = (nextPrinter: Printer, nextValues: typeof values) => {
-    if (PrinterSchema.safeParse(nextPrinter).success)
-      window.api
-        .saveSettings({ printer: nextPrinter, values: nextValues })
-        .catch((e: unknown) => setStatus({ tone: "bad", text: `Settings not saved: ${String(e)}` }));
+  const update = (change: (current: Settings) => Partial<Settings>) => {
+    const next = { ...latest.current!, ...change(latest.current!) };
+    latest.current = next;
+    setSettings(next);
+    window.api
+      .saveSettings(next)
+      .catch((e: unknown) => setStatus({ tone: "bad", text: `Settings not saved: ${String(e)}` }));
   };
+  const setRecord = (next: Record<string, string>) =>
+    update(({ values }) => ({ values: { ...values, [template.id]: next } }));
 
   const run = async (action: "print" | "virtual" | "export") => {
-    if (!label || !validPrinter) return;
+    if (!label || !printer) return;
     const request: PrintRequest = {
       jobName: template.name,
-      printer: validPrinter,
+      printer,
       stock,
       rows: [{ ops: label.ops, copies: copyCount }],
     };
@@ -101,7 +107,15 @@ export function App() {
     setStatus({ tone: "info", text: action === "print" ? "Sending…" : "Saving…" });
     try {
       const send = { print: "print", virtual: "printVirtual", export: "exportPrn" } as const;
-      setStatus(describe(action, await window.api[send[action]](request)));
+      const result = await window.api[send[action]](request);
+      setStatus(describe(action, result));
+      if (result.state === "sent")
+        update(({ history }) => ({
+          history: {
+            ...history,
+            [template.id]: addEntry(history[template.id] ?? [], { usedAt: new Date().toISOString(), values: record }),
+          },
+        }));
     } catch (e) {
       setStatus({ tone: "bad", text: String(e) });
     } finally {
@@ -109,51 +123,54 @@ export function App() {
     }
   };
 
-  if (startupError || !printer) return <StartupScreen error={startupError} />;
+  if (startupError || !settings || !label) return <StartupScreen error={startupError} />;
 
+  const chosenPrinter = printerName(settings.printer);
   const canTurn = template.rotate === 90;
 
   return (
-    <div className="grid h-screen grid-cols-[300px_1fr] bg-slate-100 text-sm text-slate-900">
-      <aside className="space-y-6 overflow-y-auto border-r border-slate-300 bg-slate-50 p-4">
-        <section className="space-y-2">
-          <label htmlFor="template" className="block font-semibold">
-            Label
-          </label>
-          <select
-            id="template"
-            value={templateId}
-            onChange={(e) => {
-              setTemplateId(e.target.value);
+    <div className="grid h-screen grid-cols-[340px_1fr] bg-slate-100 text-sm text-slate-900">
+      <aside className="flex min-h-0 flex-col border-r border-slate-300 bg-slate-50">
+        <div className="min-h-0 flex-1 space-y-6 overflow-y-auto p-4">
+          <TemplatePicker
+            templates={TEMPLATES}
+            selected={templateId}
+            onSelect={(id) => {
+              setTemplateId(id);
               setStatus(null);
             }}
-          >
-            {TEMPLATES.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.name}
-              </option>
-            ))}
-          </select>
-          <p className="text-slate-600">Prints on {stock.name}</p>
-          <FieldForm
-            fields={template.fields}
-            record={record}
-            errors={fieldErrors}
-            onChange={(next) => {
-              const nextValues = { ...values, [template.id]: next };
-              setValues(nextValues);
-              save(printer, nextValues);
-            }}
           />
-        </section>
-        <section className="space-y-2">
-          <h2 className="font-semibold">Printer</h2>
-          <PrinterForm printer={printer} invalid={invalid} onChange={(next) => {
-              setPrinter(next);
-              save(next, values);
-            }} />
-        </section>
+          <section className="space-y-2">
+            <h2 className="font-semibold">Label details</h2>
+            <FieldForm fields={template.fields} record={record} errors={fieldErrors} onChange={setRecord} />
+          </section>
+          <EntryList
+            fields={template.fields}
+            entries={settings.history[template.id] ?? []}
+            onPick={(picked) => setRecord({ ...record, ...picked })}
+          />
+        </div>
+        <div className="flex items-center gap-3 border-t border-slate-300 bg-white p-4">
+          <div className="min-w-0 flex-1">
+            <p className="text-xs text-slate-600">Printer</p>
+            <p
+              data-testid="printer-name"
+              title={chosenPrinter ?? undefined}
+              className={`truncate font-medium ${chosenPrinter ? "" : "text-amber-800"}`}
+            >
+              {chosenPrinter ?? "No printer chosen"}
+            </p>
+          </div>
+          <button onClick={() => setEditingPrinter(true)}>Printer settings</button>
+        </div>
       </aside>
+      {editingPrinter && (
+        <PrinterDialog
+          printer={settings.printer}
+          onSave={(next) => update(() => ({ printer: next }))}
+          onClose={() => setEditingPrinter(false)}
+        />
+      )}
 
       <main className="flex min-h-0 min-w-0 flex-col">
         <div className="flex flex-wrap items-center gap-2 border-b border-slate-300 bg-white p-3">
@@ -175,43 +192,31 @@ export function App() {
           >
             Print
           </button>
-          <button disabled={blocked || busy} onClick={() => void run("virtual")}>
-            Print to virtual printer
-          </button>
-          <button disabled={blocked || busy} onClick={() => void run("export")}>
-            Export .prn
-          </button>
-          <button
-            onClick={() =>
-              window.api
-                .openVirtualFolder()
-                .catch((e: unknown) => setStatus({ tone: "bad", text: String(e) }))
-            }
-          >
-            Open virtual printer folder
-          </button>
-          <span className="ml-auto flex gap-2">
-            {canTurn && (
-              <button aria-pressed={upright} onClick={() => setUpright(!upright)}>
-                {upright ? "Show as printed" : "Show as designed"}
-              </button>
-            )}
-            <button aria-pressed={actualSize} onClick={() => setActualSize(!actualSize)}>
-              {actualSize ? "Fit to window" : "Show every dot"}
-            </button>
-          </span>
+          <MoreActions
+            actions={[
+              { label: "Print to virtual printer", disabled: blocked || busy, run: () => void run("virtual") },
+              { label: "Export .prn", disabled: blocked || busy, run: () => void run("export") },
+              {
+                label: "Open virtual printer folder",
+                run: () =>
+                  void window.api
+                    .openVirtualFolder()
+                    .catch((e: unknown) => setStatus({ tone: "bad", text: String(e) })),
+              },
+              ...(canTurn
+                ? [{ label: upright ? "Show as printed" : "Show as designed", run: () => setUpright(!upright) }]
+                : []),
+              { label: actualSize ? "Fit to window" : "Show every dot", run: () => setActualSize(!actualSize) },
+            ]}
+          />
         </div>
 
         <div className="flex min-h-0 flex-1 overflow-auto p-6">
-          {label ? (
-            <Preview {...label} upright={canTurn && upright} actualSize={actualSize} round={stock.shape === "round"} />
-          ) : (
-            <p className="m-auto text-slate-600">Fix the highlighted printer settings to see the label.</p>
-          )}
+          <Preview {...label} upright={canTurn && upright} actualSize={actualSize} round={stock.shape === "round"} />
         </div>
 
         <div className="max-h-48 overflow-y-auto border-t border-slate-300 bg-white p-3">
-          {label?.issues.map((issue, i) => (
+          {label.issues.map((issue, i) => (
             <p key={i} className={issue.level === "block" ? "text-red-700" : "text-amber-800"}>
               {issue.level === "block" ? "Cannot print: " : "Warning: "}
               {issue.message}

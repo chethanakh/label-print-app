@@ -25,6 +25,15 @@ test.afterEach(async () => {
   expect(problems).toEqual([]);
 });
 
+const pick = (name: string) => page.getByRole("radio", { name, exact: true }).check({ force: true });
+const more = async (name: string) => {
+  await page.getByRole("button", { name: "More printer actions" }).click();
+  await page.getByRole("button", { name }).click();
+  await expect(page.getByRole("button", { name })).toBeHidden();
+};
+const openPrinter = () => page.getByRole("button", { name: "Printer settings" }).click();
+const savePrinter = () => page.getByRole("button", { name: "Save", exact: true }).click();
+
 test("starts with the logo and name", async () => {
   expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.getTitle())).toBe(APP_NAME);
   // A fake clock holds the startup screen open, so a slow computer cannot miss it.
@@ -42,7 +51,7 @@ test("starts with the logo and name", async () => {
 test("prints the Watalappan label to the virtual printer and exports it", async () => {
   await page.screenshot({ path: "test-results/label.png" });
   await expect(page.getByText(/Warning:|Cannot print:/)).toHaveCount(0);
-  await page.getByRole("button", { name: "Print to virtual printer" }).click();
+  await more("Print to virtual printer");
   await expect(page.getByRole("status")).toContainText("Saved");
   const [file] = await readdir(join(folder, "virtual-printer"));
   const printed = await readFile(join(folder, "virtual-printer", file!));
@@ -52,7 +61,7 @@ test("prints the Watalappan label to the virtual printer and exports it", async 
   await app.evaluate(({ dialog }, filePath) => {
     dialog.showSaveDialog = async () => ({ canceled: false, filePath });
   }, target);
-  await page.getByRole("button", { name: "Export .prn" }).click();
+  await more("Export .prn");
   await expect(page.getByRole("status")).toContainText("export.prn");
   expect((await readFile(target)).equals(printed)).toBe(true);
 });
@@ -62,52 +71,102 @@ test("sends typed values over the network and remembers them", async () => {
   const server = createServer((s) => s.on("data", (d) => chunks.push(d)));
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   const fields = { "MFD (": "2027.02.03", "EXP (": "2027.03.03", Batch: "9001", Barcode: "1234567", Price: "150", Weight: "100g" };
-  for (const [name, value] of Object.entries(fields)) await page.getByLabel(name).fill(value);
+  for (const [name, value] of Object.entries(fields)) await page.getByRole("textbox", { name }).fill(value);
   await page.screenshot({ path: "test-results/changed.png" });
+  await expect(page.getByTestId("printer-name")).toHaveText("No printer chosen");
+  await openPrinter();
   await page.getByLabel("Printer address").fill("127.0.0.1");
   await page.getByLabel("Port").fill(String((server.address() as AddressInfo).port));
+  await page.screenshot({ path: "test-results/printer.png" });
+  await savePrinter();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.getByRole("button", { name: "Print", exact: true }).click();
   await expect(page.getByRole("status")).toContainText("Sent to printer");
   await expect.poll(() => Buffer.concat(chunks).toString("latin1")).toMatch(/PRINT 1,1\r\n$/);
   server.close();
   await page.reload();
-  await expect(page.getByLabel("Printer address")).toHaveValue("127.0.0.1");
+  await expect(page.getByTestId("printer-name")).toHaveText("127.0.0.1");
   await expect(page.getByLabel("Batch")).toHaveValue("9001");
 });
 
 test("switches labels and keeps the values of each", async () => {
-  const pick = page.getByRole("combobox", { name: "Label", exact: true });
   await page.getByLabel("Batch").fill("9001");
-  await pick.selectOption("Watalappan (Loku)");
-  await expect(page.getByLabel("Price")).toHaveCount(0);
+  await pick("Watalappan (Loku)");
+  await expect(page.getByRole("textbox", { name: "Price" })).toHaveCount(0);
   await expect(page.getByLabel("Barcode")).toHaveValue("4567285");
   await expect(page.getByText(/Warning:|Cannot print:/)).toHaveCount(0);
   await page.screenshot({ path: "test-results/loku.png" });
   await page.getByLabel("Batch").fill("77");
-  await page.getByRole("button", { name: "Print to virtual printer" }).click();
+  await more("Print to virtual printer");
   await expect(page.getByRole("status")).toContainText("Saved");
   await page.reload();
   await expect(page.getByLabel("Batch")).toHaveValue("9001");
-  await pick.selectOption("Watalappan (Loku)");
+  await pick("Watalappan (Loku)");
   await expect(page.getByLabel("Batch")).toHaveValue("77");
-  await pick.selectOption("තැටි (Dates)");
+  await pick("තැටි (Dates)");
   await expect(page.getByLabel("Batch")).toHaveValue("8126");
   await expect(page.getByLabel("Barcode")).toHaveCount(0);
   await expect(page.getByText(/Warning:|Cannot print:/)).toHaveCount(0);
   await page.screenshot({ path: "test-results/tati.png" });
-  await pick.selectOption("තැටි (Price)");
-  await expect(page.getByLabel("Price")).toHaveValue("2750");
+  await pick("තැටි (Price)");
+  await expect(page.getByRole("textbox", { name: "Price" })).toHaveValue("2750");
   await expect(page.getByText(/Warning:|Cannot print:/)).toHaveCount(0);
   await page.screenshot({ path: "test-results/tati-price.png" });
-  await page.getByRole("button", { name: "Print to virtual printer" }).click();
+  await more("Print to virtual printer");
   await expect(page.getByRole("status")).toContainText("තැටි _Price_.prn");
 });
 
-test("blocks printing while a setting is invalid", async () => {
-  await page.getByLabel("Density (0-15)").fill("99");
+test("sets the dates and reuses previous entries", async () => {
+  const mfd = page.getByLabel("MFD (");
+  const exp = page.getByLabel("EXP (");
+  await mfd.fill("2027.01.31");
+  await expect(exp).toHaveValue("2027.02.28");
+  await exp.fill("2027.03.15");
+  await page.getByLabel("Batch").fill("501");
+  await more("Print to virtual printer");
+  await expect(page.getByRole("button", { name: /501/ })).toBeVisible();
+
+  const today = await page.evaluate(() => {
+    const d = new Date();
+    return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, "0")).join(".");
+  });
+  await page.getByRole("button", { name: "Set to today" }).click();
+  await expect(mfd).toHaveValue(today);
+  await expect(exp).not.toHaveValue("2027.03.15");
+  await page.getByLabel("Batch").fill("502");
+  await page.screenshot({ path: "test-results/history.png" });
+
+  await page.reload();
+  await expect(page.getByLabel("Batch")).toHaveValue("502");
+  await page.getByRole("button", { name: /501/ }).click();
+  await expect(mfd).toHaveValue("2027.01.31");
+  await expect(exp).toHaveValue("2027.03.15");
+  await expect(page.getByLabel("Batch")).toHaveValue("501");
+  await pick("තැටි (Price)");
+  await expect(page.getByRole("button", { name: /501/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Set to today" })).toHaveCount(0);
+});
+
+test("changes the preview from the More printer actions list", async () => {
+  await more("Show every dot");
+  await page.getByRole("button", { name: "More printer actions" }).click();
+  await expect(page.getByRole("button", { name: "Fit to window" })).toBeVisible();
+  await page.screenshot({ path: "test-results/more.png" });
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Fit to window" })).toBeHidden();
+});
+
+test("refuses invalid settings and values", async () => {
+  await openPrinter();
+  const density = page.getByLabel("Density (0-15)");
+  await density.fill("99");
+  await expect(page.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await openPrinter();
+  await expect(density).toHaveValue("8");
+  await page.getByRole("button", { name: "Cancel" }).click();
   const print = page.getByRole("button", { name: "Print", exact: true });
-  await expect(print).toBeDisabled();
-  await page.getByLabel("Density (0-15)").fill("8");
   await expect(print).toBeEnabled();
   await page.getByLabel("MFD (").fill("7/12/2026");
   await expect(print).toBeDisabled();

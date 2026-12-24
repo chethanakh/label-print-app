@@ -8,7 +8,7 @@ Milestone M1 is built and waiting for the user's hardware test (section 12 of th
 
 The app ships four labels in `resources/templates/`, `watalappan`, `watalappan-loku`, `tati-dates` and `tati-price` (all 50 mm round). The user spells the last two තැටි in the app. At the user's request the Master Label, the test page and the other seed stocks were removed from the app; the Master Label survives as a fixture in `tests/fixtures/` because it guards the M1 acceptance values. The user approved these additions to the section 4 model: `LabelStock.shape`, the `circle` element and `curve` on text. A small input form was also brought forward from M3.
 
-Settings and the last typed field values are kept in a JSON file. SQLite, Konva, Zustand and SheetJS are not installed yet; they arrive with the milestones that need them.
+Settings, the last typed field values and earlier entries (`history`) are kept in a JSON file. The field keys `MFD` and `EXP` have a meaning: setting `MFD` also sets `EXP` to one month later (`src/core/dates.ts`). SQLite, Konva, Zustand and SheetJS are not installed yet; they arrive with the milestones that need them.
 
 ## Commands
 

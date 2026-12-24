@@ -2,11 +2,10 @@ name: Windows installer
 
 on:
   push:
-    branches: [main]
-  workflow_dispatch:
+    tags: ["v*"]
 
 permissions:
-  contents: read
+  contents: write # to create the release
 
 jobs:
   build:
@@ -21,8 +20,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run dist:win
-      - uses: actions/upload-artifact@v7
-        with:
-          name: Oreka-Label-Dispatcher-Windows
-          path: dist/*.exe
-          if-no-files-found: error
+      - name: Create the release with the installer attached
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/*.exe --verify-tag --title "Oreka Label Dispatcher $GITHUB_REF_NAME" --generate-notes

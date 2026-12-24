@@ -21,10 +21,17 @@ The app runs on Windows, and on macOS for development. USB printing works only o
 
 These versions do not need Node.js or a terminal.
 
-- **Windows:** on GitHub, open **Actions**, then **Windows installer**, then the latest run. Download **Oreka-Label-Dispatcher-Windows** at the bottom, unzip it and run the setup `.exe`. It adds a desktop shortcut. The installer is not signed, so Windows may warn about it: click **More info**, then **Run anyway**.
+- **Windows:** on GitHub, open **Releases**, download the setup `.exe` from the latest release and run it. It adds a desktop shortcut. The installer is not signed, so Windows may warn about it: click **More info**, then **Run anyway**.
 - **Mac:** run `npm run dist:mac`, then open **Oreka Label Dispatcher** in `dist/mac-arm64/`. You can drag it to Applications.
 
-GitHub builds the installer on every push to `main`. To build it by hand, use **Run workflow** on the same page.
+GitHub builds the installer only when a tag starting with `v` is pushed. When the build is done, it creates a release with the installer attached. Commit your changes first, then run:
+
+```
+npm version patch
+git push --follow-tags
+```
+
+`npm version patch` raises the version number, commits it and creates the matching tag, such as `v0.1.1`. GitHub does not run the tests, so run `npm test` first.
 
 ## Print a label
 

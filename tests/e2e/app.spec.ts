@@ -26,10 +26,7 @@ test.afterEach(async () => {
 
 test("prints the Watalappan label to the virtual printer and exports it", async () => {
   await page.screenshot({ path: "test-results/label.png" });
-  // The original label has the same tight space beside its barcode.
-  await expect(page.getByText(/Warning:|Cannot print:/)).toHaveText([
-    "Warning: Barcode: has less than 10 narrow bars of clear space beside it",
-  ]);
+  await expect(page.getByText(/Warning:|Cannot print:/)).toHaveCount(0);
   await page.getByRole("button", { name: "Print to virtual printer" }).click();
   await expect(page.getByRole("status")).toContainText("Saved");
   const [file] = await readdir(join(folder, "virtual-printer"));

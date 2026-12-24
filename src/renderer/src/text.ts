@@ -1,17 +1,25 @@
 import type { TextRasterizer } from "../../core/layout";
 
-const FALLBACKS = ["Noto Sans", "Noto Sans Sinhala", "Noto Sans Tamil"];
+/** One family for all three scripts, so mixed text keeps the same style and weight. */
+const FAMILIES = ["Noto Sans Variable", "Noto Sans Sinhala Variable", "Noto Sans Tamil Variable"]
+  .map((f) => `"${f}"`)
+  .join(", ");
 
-const fontCss = (family: string, bold: boolean, px: number) =>
-  `${bold ? 700 : 400} ${px}px ${[...new Set([family, ...FALLBACKS])].map((f) => `"${f}"`).join(", ")}`;
+/** Font names a template may use. Anything else falls back to normal width. */
+const WIDTHS: Record<string, string> = {
+  "Noto Sans": "normal",
+  "Noto Sans SemiCondensed": "semi-condensed",
+  "Noto Sans Condensed": "condensed",
+};
+
+/** Regular is 600, not 400: at 203 dpi thinner strokes are one dot wide and print faintly. */
+const fontCss = (font: string, bold: boolean, px: number) =>
+  `${bold ? 800 : 600} ${WIDTHS[font] ?? "normal"} ${px}px ${FAMILIES}`;
 
 /** Loads every bundled font that `text` needs. Call this before `rasterizeText`. */
 export async function loadFonts(text: string): Promise<void> {
-  await Promise.all(
-    FALLBACKS.flatMap((family) =>
-      [400, 700].map((weight) => document.fonts.load(`${weight} 40px "${family}"`, `H${text}`)),
-    ),
-  );
+  // One variable file per script covers every weight and width.
+  await document.fonts.load(fontCss("Noto Sans", false, 40), `H${text}`);
 }
 
 let context: CanvasRenderingContext2D | undefined;

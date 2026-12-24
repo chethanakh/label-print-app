@@ -48,3 +48,15 @@ export function code2dBitmap(
         pixs[Math.floor(y / rowDots) * pixx + Math.floor(x / moduleDots)] ? 1 : 0;
   return { w, h, pixels };
 }
+
+/** A ring whose outer edge fills a square `size` dots wide. */
+export function circleBitmap(size: number, stroke: number): Bitmap {
+  const pixels = new Uint8Array(size * size);
+  const r = size / 2;
+  for (let y = 0; y < size; y++)
+    for (let x = 0; x < size; x++) {
+      const distance = Math.hypot(x + 0.5 - r, y + 0.5 - r);
+      pixels[y * size + x] = distance <= r && distance > r - stroke ? 1 : 0;
+    }
+  return { w: size, h: size, pixels };
+}

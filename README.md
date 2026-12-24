@@ -2,7 +2,7 @@
 
 A Windows desktop app for designing barcode labels and printing them on TSC printers that use TSPL.
 
-**Current state: milestone 1.** The app previews and prints a sample Master Label and a printer test page. The label designer, Excel import and installer come in later milestones. Printing has not been tested on a real printer yet.
+**Current state:** the app prints one label, Watalappan, on 50 mm round stock. The label designer, Excel import and installer come later. Printing has not been tested on a real printer yet.
 
 ## Run the app
 
@@ -19,7 +19,7 @@ The app runs on Windows, and on macOS for development. USB printing works only o
 
 ## Print a label
 
-1. Under **Label**, choose **Master Label** or **Test page**.
+1. Under **Watalappan**, type the MFD and EXP dates, batch number, barcode number, price and weight. The app remembers the last values, so check the dates every time.
 2. Under **Printer**, choose a connection:
    - **Network:** enter the printer's IP address. The port is normally 9100.
    - **USB (Windows printer):** choose the printer. Its Windows driver must be installed.
@@ -35,17 +35,19 @@ The app runs on Windows, and on macOS for development. USB printing works only o
 
 ## Test a real printer
 
-Load a 4 x 6 inch or 100 x 50 mm roll, choose **Test page** and the matching label size, and print it over both network and USB. Then print the Master Label on a 4 x 6 inch roll.
+Load the 50 mm round roll, then print the label over both network and USB.
 
-- [ ] The square is solid black, not white
-- [ ] The ruler measures 50 mm from outer edge to outer edge, within 0.5 mm
-- [ ] The border is fully visible and not cut off
-- [ ] Every barcode scans: `TEST123` twice on the test page, and `P123-4545`, `Q210000`, `VJ0759Y0`, `KXAXR97298` and `4S074984123` on the Master Label
+- [ ] The text and ring are black on white, not white on black
+- [ ] The ring measures 47 mm across, within 0.5 mm, and is centred on the label
+- [ ] The barcode scans and returns the number you typed
+- [ ] The Sinhala text is readable
 - [ ] Network and USB give the same result
 
-If everything is shifted, adjust **Offset X** and **Offset Y**. The 3 mm label gap is an example value and may not match your roll.
+If everything is shifted, adjust **Offset X** and **Offset Y**. The 3 mm gap between labels is an example value and may not match your roll.
 
-The PDF417 code on the Master Label holds placeholder text until the customer's data format is known.
+## Change the fixed text
+
+The design is in [resources/templates/watalappan.label.json](resources/templates/watalappan.label.json). Positions and sizes are in millimetres.
 
 ## Development
 

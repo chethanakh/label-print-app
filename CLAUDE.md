@@ -6,7 +6,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Milestone M1 is built and waiting for the user's hardware test (section 12 of the spec). Do not start M2 until the user reports the results. The source of truth is the build spec, [Spec/01. Requrement.md](Spec/01.%20Requrement.md) (the filename is misspelled and contains spaces, so quote it in shell commands). Read the relevant section before implementing anything; this file only summarises it.
 
-M1 keeps printer settings in a JSON file. SQLite, Konva, Zustand and SheetJS are not installed yet; they arrive with the milestones that need them.
+The app ships one label, `resources/templates/watalappan.label.json` (50 mm round). At the user's request the Master Label, the test page and the other seed stocks were removed from the app; the Master Label survives as a fixture in `tests/fixtures/` because it guards the M1 acceptance values. The user approved these additions to the section 4 model: `LabelStock.shape`, the `circle` element and `curve` on text. A small input form was also brought forward from M3.
+
+Settings and the last typed field values are kept in a JSON file. SQLite, Konva, Zustand and SheetJS are not installed yet; they arrive with the milestones that need them.
 
 ## Commands
 
@@ -54,6 +56,7 @@ Template + record -> resolve fields -> layout in printer dots -> DrawOp[] -> scr
 - **Rotation (section 8):** `DrawOp` boxes describe the final box after rotation, but TSPL barcodes rotate around their start point, so the box must be converted to an anchor. Apply column and printer offsets after rotation.
 - **TSPL is binary:** build a `Buffer`, not a string, with CRLF line endings. `BITMAP` width is in bytes, and `BOX` takes end coordinates.
 - **Only Code 39 uses the printer's native `BARCODE` command.** Code 128, 2D codes, text and images are rendered by the app as bitmaps, with whole-dot modules and no anti-aliasing or scaling.
+- **`BITMAP` erases what is under it**, so `mergeBitmaps` joins overlapping bitmaps before both preview and TSPL.
 - **Bitmap polarity** (`0` = black) is unconfirmed until the hardware test. Keep it in the single `BLACK_BIT` constant.
 - **Barcodes never stretch freely:** resizing changes the module width in whole dots.
 - **User data reaches TSPL only through the escaping function**, which also rejects control characters.

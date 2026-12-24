@@ -34,7 +34,11 @@ export const PrintRequestSchema = z.object({
 });
 export type PrintRequest = z.infer<typeof PrintRequestSchema>;
 
-export const SettingsSchema = z.object({ printer: PrinterSchema });
+export const SettingsSchema = z.object({
+  printer: PrinterSchema,
+  /** The last typed field values, per template id. */
+  values: z.record(z.string(), z.record(z.string(), z.string())).default({}),
+});
 export type Settings = z.infer<typeof SettingsSchema>;
 
 /** "sent" only means the data left the app. It does not prove that a label came out. */

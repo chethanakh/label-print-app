@@ -68,6 +68,45 @@ function clip(op: DrawOp, w: number, h: number): DrawOp[] {
   return [{ kind: "bitmap", x, y, w: cw, h: ch, pixels }];
 }
 
+type BitmapOp = Extract<DrawOp, { kind: "bitmap" }>;
+
+/**
+ * The printer's BITMAP erases whatever is under it, so a ring and curved text would wipe
+ * each other out. Joins bitmaps that overlap, and puts bitmaps before lines and barcodes.
+ */
+export function mergeBitmaps(ops: DrawOp[]): DrawOp[] {
+  const end = (b: BitmapOp) => b.x + Math.ceil(b.w / 8) * 8; // Padding erases too.
+  const merged: BitmapOp[] = [];
+  for (const op of ops) {
+    if (op.kind !== "bitmap") continue;
+    let current = op;
+    for (;;) {
+      const i = merged.findIndex(
+        (m) =>
+          m.x < end(current) &&
+          current.x < end(m) &&
+          m.y < current.y + current.h &&
+          current.y < m.y + m.h,
+      );
+      if (i < 0) break;
+      const [other] = merged.splice(i, 1);
+      const x = Math.min(current.x, other!.x);
+      const y = Math.min(current.y, other!.y);
+      const w = Math.max(current.x + current.w, other!.x + other!.w) - x;
+      const h = Math.max(current.y + current.h, other!.y + other!.h) - y;
+      const pixels = new Uint8Array(w * h);
+      for (const part of [other!, current])
+        for (let row = 0; row < part.h; row++)
+          for (let col = 0; col < part.w; col++)
+            if (part.pixels[row * part.w + col])
+              pixels[(part.y - y + row) * w + (part.x - x + col)] = 1;
+      current = { kind: "bitmap", x, y, w, h, pixels };
+    }
+    merged.push(current);
+  }
+  return [...merged, ...ops.filter((op) => op.kind !== "bitmap")];
+}
+
 export const rollWidthMm = (stock: LabelStock): number =>
   stock.widthMm * stock.columns + stock.columnGapMm * (stock.columns - 1);
 
@@ -96,5 +135,5 @@ export function placeOnRoll(
       level: "block",
       message: "The printer offset pushes a barcode off the label",
     }));
-  return { width, height, ops: moved.flatMap((op) => clip(op, width, height)), issues };
+  return { width, height, ops: mergeBitmaps(moved.flatMap((op) => clip(op, width, height))), issues };
 }

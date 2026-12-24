@@ -1,15 +1,17 @@
 import { useEffect, useMemo, useState } from "react";
-import masterLabelJson from "../../../resources/templates/master-label.label.json";
-import { buildLabel, buildTestPage } from "../../core/build";
+import templateJson from "../../../resources/templates/watalappan.label.json";
+import { buildLabel } from "../../core/build";
+import { checkField, sampleRecord } from "../../core/data";
 import { PrinterSchema, TemplateSchema, type Printer } from "../../core/model";
 import { SEED_STOCKS } from "../../core/seeds";
 import type { JobResult, PrintRequest } from "../../shared/ipc";
 import { Preview } from "./Preview";
+import { FieldForm } from "./FieldForm";
 import { PrinterForm } from "./PrinterForm";
 import { loadFonts, rasterizeText } from "./text";
 
-const masterLabel = TemplateSchema.parse(masterLabelJson);
-const TEST_STOCKS = SEED_STOCKS.filter((s) => s.widthMm >= 100 && s.heightMm >= 50);
+const template = TemplateSchema.parse(templateJson);
+const stock = SEED_STOCKS.find((s) => s.id === template.stockId)!;
 // Load every font file up front: Latin, Sinhala and Tamil.
 const FONT_SAMPLE = "Aආஅ";
 
@@ -26,8 +28,7 @@ function describe(action: "print" | "virtual" | "export", result: JobResult): St
 export function App() {
   const [printer, setPrinter] = useState<Printer | null>(null);
   const [startupError, setStartupError] = useState<string | null>(null);
-  const [document, setDocument] = useState<"master" | "test">("master");
-  const [testStockId, setTestStockId] = useState(TEST_STOCKS[0]!.id);
+  const [record, setRecord] = useState(() => sampleRecord(template.fields));
   const [upright, setUpright] = useState(true);
   const [actualSize, setActualSize] = useState(false);
   const [copies, setCopies] = useState("1");
@@ -36,7 +37,10 @@ export function App() {
 
   useEffect(() => {
     Promise.all([window.api.getSettings(), loadFonts(FONT_SAMPLE)]).then(
-      ([settings]) => setPrinter(settings.printer),
+      ([settings]) => {
+        setPrinter(settings.printer);
+        setRecord((samples) => ({ ...samples, ...settings.values[template.id] }));
+      },
       (e: unknown) => setStartupError(String(e)),
     );
   }, []);
@@ -48,32 +52,29 @@ export function App() {
   );
   const validPrinter = parsed?.success ? parsed.data : null;
 
-  const stock = SEED_STOCKS.find(
-    (s) => s.id === (document === "master" ? masterLabel.stockId : testStockId),
-  )!;
-  const label = useMemo(() => {
-    if (!validPrinter) return null;
-    return document === "master"
-      ? buildLabel(masterLabel, stock, validPrinter, rasterizeText)
-      : buildTestPage(stock, validPrinter, rasterizeText);
-  }, [document, stock, validPrinter]);
+  const label = useMemo(
+    () => validPrinter && buildLabel(template, stock, validPrinter, rasterizeText, record),
+    [record, validPrinter],
+  );
+  const fieldErrors = Object.fromEntries(
+    template.fields.map((f) => [f.key, checkField(f, record[f.key] ?? "")]),
+  );
 
   const copyCount = /^\d+$/.test(copies.trim()) ? Number(copies) : 0;
   const copiesOk = copyCount >= 1 && copyCount <= 9999;
-  const blocked = !label || !copiesOk || label.issues.some((i) => i.level === "block");
+  const blocked = !label || !copiesOk || label.issues.some((i) => i.level === "block") || Object.values(fieldErrors).some(Boolean);
 
-  const changePrinter = (next: Printer) => {
-    setPrinter(next);
-    if (PrinterSchema.safeParse(next).success)
+  const save = (nextPrinter: Printer, nextRecord: Record<string, string>) => {
+    if (PrinterSchema.safeParse(nextPrinter).success)
       window.api
-        .saveSettings({ printer: next })
+        .saveSettings({ printer: nextPrinter, values: { [template.id]: nextRecord } })
         .catch((e: unknown) => setStatus({ tone: "bad", text: `Settings not saved: ${String(e)}` }));
   };
 
   const run = async (action: "print" | "virtual" | "export") => {
     if (!label || !validPrinter) return;
     const request: PrintRequest = {
-      jobName: document === "master" ? masterLabel.name : "Test page",
+      jobName: template.name,
       printer: validPrinter,
       stock,
       rows: [{ ops: label.ops, copies: copyCount }],
@@ -94,40 +95,30 @@ export function App() {
     return <p className="p-6 text-red-700">The app could not start: {startupError}</p>;
   if (!printer) return <p className="p-6 text-slate-600">Loading…</p>;
 
-  const canTurn = document === "master" && masterLabel.rotate === 90;
+  const canTurn = template.rotate === 90;
 
   return (
     <div className="grid h-screen grid-cols-[300px_1fr] bg-slate-100 text-sm text-slate-900">
       <aside className="space-y-6 overflow-y-auto border-r border-slate-300 bg-slate-50 p-4">
         <section className="space-y-2">
-          <h2 className="font-semibold">Label</h2>
-          <select
-            aria-label="Label"
-            value={document}
-            onChange={(e) => setDocument(e.target.value as "master" | "test")}
-          >
-            <option value="master">Master Label (sample data)</option>
-            <option value="test">Test page</option>
-          </select>
-          {document === "test" ? (
-            <select
-              aria-label="Label size"
-              value={testStockId}
-              onChange={(e) => setTestStockId(e.target.value)}
-            >
-              {TEST_STOCKS.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
-          ) : (
-            <p className="text-slate-600">Prints on {stock.name}</p>
-          )}
+          <h2 className="font-semibold">{template.name}</h2>
+          <p className="text-slate-600">Prints on {stock.name}</p>
+          <FieldForm
+            fields={template.fields}
+            record={record}
+            errors={fieldErrors}
+            onChange={(next) => {
+              setRecord(next);
+              save(printer, next);
+            }}
+          />
         </section>
         <section className="space-y-2">
           <h2 className="font-semibold">Printer</h2>
-          <PrinterForm printer={printer} invalid={invalid} onChange={changePrinter} />
+          <PrinterForm printer={printer} invalid={invalid} onChange={(next) => {
+              setPrinter(next);
+              save(next, record);
+            }} />
         </section>
       </aside>
 
@@ -180,7 +171,7 @@ export function App() {
 
         <div className="flex min-h-0 flex-1 overflow-auto p-6">
           {label ? (
-            <Preview {...label} upright={canTurn && upright} actualSize={actualSize} />
+            <Preview {...label} upright={canTurn && upright} actualSize={actualSize} round={stock.shape === "round"} />
           ) : (
             <p className="m-auto text-slate-600">Fix the highlighted printer settings to see the label.</p>
           )}

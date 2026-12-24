@@ -1,22 +1,35 @@
-import masterLabelJson from "../resources/templates/master-label.label.json";
+import masterLabelJson from "./fixtures/master-label.label.json";
+import watalappanJson from "../resources/templates/watalappan.label.json";
 import type { TextRasterizer } from "../src/core/layout";
-import { TemplateSchema } from "../src/core/model";
+import { TemplateSchema, type LabelStock } from "../src/core/model";
 import type { DrawOp } from "../src/core/ops";
 import { rasterize } from "../src/core/raster";
 import { DEFAULT_PRINTER, SEED_STOCKS } from "../src/core/seeds";
 
 export const masterLabel = TemplateSchema.parse(masterLabelJson);
-export const stock4x6 = SEED_STOCKS[0]!;
+export const watalappan = TemplateSchema.parse(watalappanJson);
+export const round50 = SEED_STOCKS.find((s) => s.id === watalappan.stockId)!;
+export const stock4x6: LabelStock = {
+  id: "stock-4x6in", name: "4 x 6 in", widthMm: 101.6, heightMm: 152.4, gapMm: 3, columns: 1, columnGapMm: 0,
+};
+export const stock2up: LabelStock = {
+  id: "stock-2up", name: "2-up", widthMm: 50, heightMm: 25, gapMm: 2, columns: 2, columnGapMm: 2,
+};
 export const printer = DEFAULT_PRINTER;
 
 /** Stand-in for the browser's font engine: a lopsided pattern per character. */
-export const fakeText: TextRasterizer = ({ text, capHeight, boxWidth, align }) => {
+export const fakeText: TextRasterizer = ({ text, capHeight, boxWidth, align, curve }) => {
   const charW = Math.max(3, Math.round(capHeight * 0.7));
-  const w = charW * text.length;
+  const w = curve ? Math.min(charW * text.length, curve.radius) : charW * text.length;
   const pixels = new Uint8Array(w * capHeight);
   for (let y = 0; y < capHeight; y++)
     for (let x = 0; x < w; x++)
       pixels[y * w + x] = x % charW < 2 || (y < 2 && x % charW < charW - 1) ? 1 : 0;
+  if (curve)
+    return {
+      boxWidth: 2 * curve.radius,
+      ink: { x: Math.round(curve.radius - w / 2), y: -capHeight, w, h: capHeight, pixels },
+    };
   const slack = (boxWidth ?? w) - w;
   const x = align === "left" ? 0 : align === "right" ? slack : Math.round(slack / 2);
   return { boxWidth: boxWidth ?? w, ink: { x, y: 0, w, h: capHeight, pixels } };

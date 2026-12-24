@@ -11,7 +11,7 @@ export async function readSettings(path: string): Promise<Settings> {
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code !== "ENOENT")
       console.error(`Ignoring unreadable settings in ${path}:`, e);
-    return { printer: DEFAULT_PRINTER };
+    return { printer: DEFAULT_PRINTER, values: {} };
   }
 }
 

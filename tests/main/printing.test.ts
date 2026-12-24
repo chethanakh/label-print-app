@@ -155,8 +155,8 @@ it("writes the exact bytes to the virtual printer without overwriting", async ()
 
 it("saves settings and falls back to defaults", async () => {
   const path = join(await tempFolder(), "a", "settings.json");
-  expect(await readSettings(path)).toEqual({ printer: DEFAULT_PRINTER });
-  const changed = { printer: { ...printer, density: 12 } };
+  expect(await readSettings(path)).toEqual({ printer: DEFAULT_PRINTER, values: {} });
+  const changed = { printer: { ...printer, density: 12 }, values: { a: { MFD: "2026.12.07" } } };
   await writeSettings(path, changed);
   expect(await readSettings(path)).toEqual(changed);
 });

@@ -4,7 +4,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { _electron, expect, test, type ElectronApplication, type Page } from "@playwright/test";
 
-const PART = 'BARCODE 518,100,"39",100,0,90,2,5,"P123-4545"\r\n';
 let app: ElectronApplication;
 let page: Page;
 let folder: string;
@@ -25,14 +24,17 @@ test.afterEach(async () => {
   expect(problems).toEqual([]);
 });
 
-test("prints the Master Label to the virtual printer and exports it", async () => {
-  await page.screenshot({ path: "test-results/master.png" });
-  await expect(page.getByText("Warning:")).toHaveCount(0);
+test("prints the Watalappan label to the virtual printer and exports it", async () => {
+  await page.screenshot({ path: "test-results/label.png" });
+  // The original label has the same tight space beside its barcode.
+  await expect(page.getByText(/Warning:|Cannot print:/)).toHaveText([
+    "Warning: Barcode: has less than 10 narrow bars of clear space beside it",
+  ]);
   await page.getByRole("button", { name: "Print to virtual printer" }).click();
   await expect(page.getByRole("status")).toContainText("Saved");
   const [file] = await readdir(join(folder, "virtual-printer"));
   const printed = await readFile(join(folder, "virtual-printer", file!));
-  expect(printed.toString("latin1")).toContain(PART);
+  expect(printed.toString("latin1")).toMatch(/^SIZE 50 mm,50 mm\r\n[^]*PRINT 1,1\r\n$/);
 
   const target = join(folder, "export.prn");
   await app.evaluate(({ dialog }, filePath) => {
@@ -43,23 +45,30 @@ test("prints the Master Label to the virtual printer and exports it", async () =
   expect((await readFile(target)).equals(printed)).toBe(true);
 });
 
-test("sends the test page over the network and remembers the printer", async () => {
+test("sends typed values over the network and remembers them", async () => {
   const chunks: Buffer[] = [];
   const server = createServer((s) => s.on("data", (d) => chunks.push(d)));
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
-  await page.getByLabel("Label", { exact: true }).selectOption("test");
-  await page.screenshot({ path: "test-results/test-page.png" });
+  const fields = { "MFD (": "2027.02.03", "EXP (": "2027.03.03", Batch: "9001", Barcode: "1234567", Price: "150", Weight: "100g" };
+  for (const [name, value] of Object.entries(fields)) await page.getByLabel(name).fill(value);
+  await page.screenshot({ path: "test-results/changed.png" });
   await page.getByLabel("Printer address").fill("127.0.0.1");
   await page.getByLabel("Port").fill(String((server.address() as AddressInfo).port));
   await page.getByRole("button", { name: "Print", exact: true }).click();
   await expect(page.getByRole("status")).toContainText("Sent to printer");
-  await expect.poll(() => Buffer.concat(chunks).toString("latin1")).toContain('"TEST123"');
+  await expect.poll(() => Buffer.concat(chunks).toString("latin1")).toMatch(/PRINT 1,1\r\n$/);
   server.close();
   await page.reload();
   await expect(page.getByLabel("Printer address")).toHaveValue("127.0.0.1");
+  await expect(page.getByLabel("Batch")).toHaveValue("9001");
 });
 
 test("blocks printing while a setting is invalid", async () => {
   await page.getByLabel("Density (0-15)").fill("99");
-  await expect(page.getByRole("button", { name: "Print", exact: true })).toBeDisabled();
+  const print = page.getByRole("button", { name: "Print", exact: true });
+  await expect(print).toBeDisabled();
+  await page.getByLabel("Density (0-15)").fill("8");
+  await expect(print).toBeEnabled();
+  await page.getByLabel("MFD (").fill("7/12/2026");
+  await expect(print).toBeDisabled();
 });

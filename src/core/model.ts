@@ -14,6 +14,8 @@ export const LabelStockSchema = z.object({
   gapMm: z.number().min(0),
   columns: z.number().int().min(1),
   columnGapMm: z.number().min(0),
+  /** Missing means rectangular. Round labels touch all four sides of width x height. */
+  shape: z.enum(["rect", "round"]).optional(),
 });
 export type LabelStock = z.infer<typeof LabelStockSchema>;
 
@@ -75,6 +77,12 @@ export const LabelElementSchema = z.union([
     bold: z.boolean(),
     align: z.enum(["left", "center", "right"]),
     boxWidthMm: positive.nullable(),
+    /**
+     * Runs the text clockwise around a circle, centred at the top. The element's box is
+     * then the square around that circle, and letters stand on the circle's outside.
+     * `spanDeg` spreads the letters over an angle; null keeps their normal spacing.
+     */
+    curve: z.object({ radiusMm: positive, spanDeg: positive.max(360).nullable() }).optional(),
   }),
   z.object({
     ...base,
@@ -108,6 +116,7 @@ export const LabelElementSchema = z.union([
     heightMm: positive,
     strokeMm: positive,
   }),
+  z.object({ ...base, type: z.literal("circle"), diameterMm: positive, strokeMm: positive }),
   z.object({
     ...base,
     type: z.literal("image"),

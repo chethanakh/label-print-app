@@ -1,6 +1,6 @@
 import { code39Width, isCode39, isCode39Ratio } from "./code39";
 import { resolveValue } from "./data";
-import { code128Bitmap, code2dBitmap } from "./encode";
+import { circleBitmap, code128Bitmap, code2dBitmap } from "./encode";
 import type { LabelElement, LabelStock, Template } from "./model";
 import type { Bitmap, DrawOp, Issue } from "./ops";
 import { rotateOps90, translateOps } from "./transform";
@@ -13,6 +13,7 @@ export type TextRequest = {
   align: "left" | "center" | "right";
   capHeight: number;
   boxWidth: number | null;
+  curve: { radius: number; spanDeg: number | null } | null;
 };
 
 /** `x, y` places the cropped ink relative to the text box; it may be negative. */
@@ -50,15 +51,21 @@ const bitmapAt0 = (bitmap: Bitmap): Drawn => ({
 function draw(el: LabelElement, value: string, dpi: number, rasterize: TextRasterizer): Drawn {
   switch (el.type) {
     case "text": {
-      const h = Math.max(1, toDots(el.heightMm, dpi));
+      const capHeight = Math.max(1, toDots(el.heightMm, dpi));
+      const curve = el.curve && {
+        radius: Math.max(1, toDots(el.curve.radiusMm, dpi)),
+        spanDeg: el.curve.spanDeg,
+      };
       const { boxWidth, ink } = rasterize({
         text: value,
         font: el.font,
         bold: el.bold,
         align: el.align,
-        capHeight: h,
+        capHeight,
+        curve: curve ?? null,
         boxWidth: el.boxWidthMm === null ? null : toDots(el.boxWidthMm, dpi),
       });
+      const h = curve ? 2 * curve.radius : capHeight;
       return { w: boxWidth, h, ops: ink ? [{ kind: "bitmap", ...ink }] : [] };
     }
     case "barcode": {
@@ -104,6 +111,10 @@ function draw(el: LabelElement, value: string, dpi: number, rasterize: TextRaste
       if (el.type === "line") return { w, h, ops: [{ kind: "bar", x: 0, y: 0, w, h }] };
       const stroke = Math.min(w, h, Math.max(1, toDots(el.strokeMm, dpi)));
       return { w, h, ops: [{ kind: "box", x: 0, y: 0, w, h, stroke }] };
+    }
+    case "circle": {
+      const size = Math.max(1, toDots(el.diameterMm, dpi));
+      return bitmapAt0(circleBitmap(size, Math.max(1, toDots(el.strokeMm, dpi))));
     }
     case "image":
       throw new Error("Images are not supported yet");

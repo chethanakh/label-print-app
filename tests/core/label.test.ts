@@ -1,18 +1,17 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { buildLabel, buildTestPage } from "../../src/core/build";
+import { buildLabel } from "../../src/core/build";
 import { layout } from "../../src/core/layout";
 import type { LabelElement, Printer, Rotation, Template } from "../../src/core/model";
 import { rasterize } from "../../src/core/raster";
-import { SEED_STOCKS } from "../../src/core/seeds";
-import { placeOnRoll, type PlacedLabel } from "../../src/core/transform";
+import { mergeBitmaps, placeOnRoll, type PlacedLabel } from "../../src/core/transform";
 import { generateTspl } from "../../src/core/tspl";
 import { checkLayout, checkStock } from "../../src/core/validate";
-import { fakeText, interpretTspl, masterLabel, printer, stock4x6 } from "../helpers";
+import { fakeText, interpretTspl, masterLabel, printer, round50, stock2up, stock4x6, watalappan } from "../helpers";
 
-const tspl = (label: PlacedLabel, p: Printer = printer) =>
-  generateTspl(stock4x6, p, [{ ops: label.ops, copies: 1 }]);
+const tspl = (label: PlacedLabel, p: Printer = printer, stock = stock4x6) =>
+  generateTspl(stock, p, [{ ops: label.ops, copies: 1 }]);
 
 const expectSameAsPreview = (label: PlacedLabel, p?: Printer) => {
   const preview = rasterize(label.ops, label.width, label.height).pixels;
@@ -69,19 +68,52 @@ describe("Master Label", () => {
   it("prints exactly what the preview shows", () => expectSameAsPreview(build(masterLabel)));
 });
 
-describe("test page", () => {
-  const page = buildTestPage(stock4x6, printer, fakeText);
-  it("matches the golden file", () => golden("test-page-203.prn", tspl(page)));
-  it("prints exactly what the preview shows", () => expectSameAsPreview(page));
-  it.each([203, 300, 600] as const)("has a 50 mm ruler and no problems at %i dpi", (dpi) => {
-    const p = { ...printer, dpi };
-    for (const stock of SEED_STOCKS.slice(0, 2))
-      expect(messages(buildTestPage(stock, p, fakeText))).toEqual([]);
-    const ruler = buildTestPage(stock4x6, p, fakeText).ops.filter(
-      (op) => op.kind === "bar" && op.x + op.w <= (60 * dpi) / 25.4,
-    );
-    const length = Math.max(...ruler.map((o) => o.x + o.w)) - Math.min(...ruler.map((o) => o.x));
-    expect(Math.abs((length * 25.4) / dpi - 50)).toBeLessThan(0.15);
+describe("Watalappan label", () => {
+  const label = buildLabel(watalappan, round50, printer, fakeText);
+  it("is a 50 mm label with nothing that blocks printing", () => {
+    expect(label.issues.filter((i) => i.level === "block")).toEqual([]);
+    expect(tspl(label, printer, round50).toString("latin1")).toMatch(/^SIZE 50 mm,50 mm\r\n/);
+  });
+  it("matches the golden file", () =>
+    golden("watalappan-203.prn", tspl(label, printer, round50)));
+  it("prints exactly what the preview shows", () => expectSameAsPreview(label));
+  it.each([
+    ["MFD", "2026.13.07"],
+    ["EXP", "07.01.2027"],
+    ["BARCODE", ""],
+    ["PRICE", "abc"],
+  ])("blocks a bad %s", (key, value) => {
+    const record = { MFD: "2026.12.07", EXP: "2027.01.07", BATCH: "1", BARCODE: "1", PRICE: "1", WEIGHT: "1", [key]: value };
+    const bad = buildLabel(watalappan, round50, printer, fakeText, record);
+    expect(bad.issues.some((i) => i.level === "block")).toBe(true);
+  });
+});
+
+describe("round labels and circles", () => {
+  const shape = { id: "s", name: "Shape", rotation: 0, locked: false } as const;
+  const line: LabelElement = { ...shape, type: "line", x: 2, y: 2, widthMm: 3, heightMm: 1 };
+  const ring: LabelElement = { ...shape, type: "circle", x: 0, y: 0, diameterMm: 50, strokeMm: 0.5 };
+  const on = (shapeName: "rect" | "round", element: LabelElement) =>
+    messages(buildLabel(template([element]), { ...round50, shape: shapeName }, printer, fakeText));
+
+  it("blocks things in the corners of a round label only", () => {
+    expect(on("round", line)).toEqual(["block: Shape: goes past the edge of the label"]);
+    expect(on("rect", line)).toEqual([]);
+  });
+  it("lets a ring fill the label, with an empty middle", () => {
+    expect(on("round", ring)).toEqual([]);
+    const { ops } = buildLabel(template([ring]), round50, printer, fakeText);
+    const page = rasterize(ops, 400, 400).pixels;
+    expect([page[200 * 400], page[200 * 400 + 3], page[200 * 400 + 5], page[200 * 400 + 200]]).toEqual([1, 1, 0, 0]);
+  });
+  it("joins overlapping bitmaps, so none erases another", () => {
+    const dot = (x: number, w: number) =>
+      ({ kind: "bitmap", x, y: 0, w, h: 1, pixels: new Uint8Array(w).fill(1) }) as const;
+    const bar = { kind: "bar", x: 0, y: 0, w: 1, h: 1 } as const;
+    // 9 dots pad to 16, so the second one would be partly erased. The last one is clear.
+    const ops = mergeBitmaps([bar, dot(0, 9), dot(12, 2), dot(40, 2)]);
+    expect(ops.map((o) => [o.kind, o.x, o.w])).toEqual([["bitmap", 0, 14], ["bitmap", 40, 2], ["bar", 0, 1]]);
+    expect([...rasterize(ops, 14, 1).pixels].join("")).toBe("11111111100011");
   });
 });
 
@@ -115,7 +147,7 @@ describe("layout", () => {
   });
 
   it("shifts later columns", () => {
-    const stock = SEED_STOCKS[3]!;
+    const stock = stock2up;
     const items = layout(template([code39({ x: 5, y: 5 })]), stock, 203, {}, fakeText).items;
     const x = (column: number) => placeOnRoll(items[0]!.ops, stock, printer, column).ops[0]!.x;
     expect(x(1) - x(0)).toBe(416); // 52 mm

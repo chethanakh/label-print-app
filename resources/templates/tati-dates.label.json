@@ -1,0 +1,155 @@
+{
+  "schemaVersion": 1,
+  "id": "tati-dates",
+  "name": "Tati (Dates)",
+  "stockId": "stock-round-50",
+  "rotate": 0,
+  "fields": [
+    {
+      "key": "MFD",
+      "label": "MFD (YYYY.MM.DD)",
+      "required": true,
+      "pattern": "20\\d\\d\\.(0[1-9]|1[0-2])\\.(0[1-9]|[12]\\d|3[01])",
+      "sampleValue": "2026.09.05",
+      "source": {
+        "type": "input"
+      }
+    },
+    {
+      "key": "EXP",
+      "label": "EXP (YYYY.MM.DD)",
+      "required": true,
+      "pattern": "20\\d\\d\\.(0[1-9]|1[0-2])\\.(0[1-9]|[12]\\d|3[01])",
+      "sampleValue": "2026.10.05",
+      "source": {
+        "type": "input"
+      }
+    },
+    {
+      "key": "BATCH",
+      "label": "Batch number",
+      "required": true,
+      "maxLength": 8,
+      "sampleValue": "8126",
+      "source": {
+        "type": "input"
+      }
+    }
+  ],
+  "elements": [
+    {
+      "id": "box-1",
+      "name": "Box 1",
+      "x": 10.5,
+      "y": 5.75,
+      "rotation": 0,
+      "locked": false,
+      "type": "box",
+      "widthMm": 29,
+      "heightMm": 19,
+      "strokeMm": 0.25
+    },
+    {
+      "id": "mfd-1",
+      "name": "MFD 1",
+      "x": 13.2,
+      "y": 8.55,
+      "rotation": 0,
+      "locked": false,
+      "type": "text",
+      "value": "{{MFD}}",
+      "font": "Noto Sans SemiCondensed",
+      "heightMm": 3.5,
+      "bold": true,
+      "align": "left",
+      "boxWidthMm": null
+    },
+    {
+      "id": "exp-1",
+      "name": "EXP 1",
+      "x": 13.2,
+      "y": 13.75,
+      "rotation": 0,
+      "locked": false,
+      "type": "text",
+      "value": "{{EXP}}",
+      "font": "Noto Sans SemiCondensed",
+      "heightMm": 3.5,
+      "bold": true,
+      "align": "left",
+      "boxWidthMm": null
+    },
+    {
+      "id": "batch-1",
+      "name": "Batch 1",
+      "x": 13.2,
+      "y": 19.15,
+      "rotation": 0,
+      "locked": false,
+      "type": "text",
+      "value": "{{BATCH}}",
+      "font": "Noto Sans SemiCondensed",
+      "heightMm": 2.6,
+      "bold": true,
+      "align": "left",
+      "boxWidthMm": null
+    },
+    {
+      "id": "box-2",
+      "name": "Box 2",
+      "x": 10.5,
+      "y": 25.25,
+      "rotation": 0,
+      "locked": false,
+      "type": "box",
+      "widthMm": 29,
+      "heightMm": 19,
+      "strokeMm": 0.25
+    },
+    {
+      "id": "mfd-2",
+      "name": "MFD 2",
+      "x": 13.2,
+      "y": 28.05,
+      "rotation": 0,
+      "locked": false,
+      "type": "text",
+      "value": "{{MFD}}",
+      "font": "Noto Sans SemiCondensed",
+      "heightMm": 3.5,
+      "bold": true,
+      "align": "left",
+      "boxWidthMm": null
+    },
+    {
+      "id": "exp-2",
+      "name": "EXP 2",
+      "x": 13.2,
+      "y": 33.25,
+      "rotation": 0,
+      "locked": false,
+      "type": "text",
+      "value": "{{EXP}}",
+      "font": "Noto Sans SemiCondensed",
+      "heightMm": 3.5,
+      "bold": true,
+      "align": "left",
+      "boxWidthMm": null
+    },
+    {
+      "id": "batch-2",
+      "name": "Batch 2",
+      "x": 13.2,
+      "y": 38.65,
+      "rotation": 0,
+      "locked": false,
+      "type": "text",
+      "value": "{{BATCH}}",
+      "font": "Noto Sans SemiCondensed",
+      "heightMm": 2.6,
+      "bold": true,
+      "align": "left",
+      "boxWidthMm": null
+    }
+  ]
+}

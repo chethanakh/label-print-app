@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Milestone M1 is built and waiting for the user's hardware test (section 12 of the spec). Do not start M2 until the user reports the results. The source of truth is the build spec, [Spec/01. Requrement.md](Spec/01.%20Requrement.md) (the filename is misspelled and contains spaces, so quote it in shell commands). Read the relevant section before implementing anything; this file only summarises it.
 
-The app ships two labels in `resources/templates/`, `watalappan.label.json` and `watalappan-loku.label.json` (both 50 mm round). At the user's request the Master Label, the test page and the other seed stocks were removed from the app; the Master Label survives as a fixture in `tests/fixtures/` because it guards the M1 acceptance values. The user approved these additions to the section 4 model: `LabelStock.shape`, the `circle` element and `curve` on text. A small input form was also brought forward from M3.
+The app ships three labels in `resources/templates/`, `watalappan.label.json`, `watalappan-loku.label.json` and `tati-dates.label.json` (all 50 mm round). At the user's request the Master Label, the test page and the other seed stocks were removed from the app; the Master Label survives as a fixture in `tests/fixtures/` because it guards the M1 acceptance values. The user approved these additions to the section 4 model: `LabelStock.shape`, the `circle` element and `curve` on text. A small input form was also brought forward from M3.
 
 Settings and the last typed field values are kept in a JSON file. SQLite, Konva, Zustand and SheetJS are not installed yet; they arrive with the milestones that need them.
 

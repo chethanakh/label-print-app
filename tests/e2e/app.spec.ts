@@ -90,6 +90,11 @@ test("switches labels and keeps the values of each", async () => {
   await expect(page.getByLabel("Batch")).toHaveValue("9001");
   await pick.selectOption("Watalappan (Loku)");
   await expect(page.getByLabel("Batch")).toHaveValue("77");
+  await pick.selectOption("Tati (Dates)");
+  await expect(page.getByLabel("Batch")).toHaveValue("8126");
+  await expect(page.getByLabel("Barcode")).toHaveCount(0);
+  await expect(page.getByText(/Warning:|Cannot print:/)).toHaveCount(0);
+  await page.screenshot({ path: "test-results/tati.png" });
 });
 
 test("blocks printing while a setting is invalid", async () => {

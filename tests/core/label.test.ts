@@ -8,7 +8,7 @@ import { rasterize } from "../../src/core/raster";
 import { mergeBitmaps, placeOnRoll, type PlacedLabel } from "../../src/core/transform";
 import { generateTspl } from "../../src/core/tspl";
 import { checkLayout, checkStock } from "../../src/core/validate";
-import { fakeText, interpretTspl, loku, masterLabel, printer, round50, stock2up, stock4x6, watalappan } from "../helpers";
+import { fakeText, interpretTspl, loku, masterLabel, printer, round50, stock2up, stock4x6, tati, watalappan } from "../helpers";
 
 const tspl = (label: PlacedLabel, p: Printer = printer, stock = stock4x6) =>
   generateTspl(stock, p, [{ ops: label.ops, copies: 1 }]);
@@ -89,22 +89,25 @@ describe("Watalappan label", () => {
   });
 });
 
-describe("Watalappan (Loku) label", () => {
-  const label = buildLabel(loku, round50, printer, fakeText);
-  it("has only the dates, batch and barcode, on the same stock", () => {
-    const boxes = loku.elements.filter((e) => e.type === "box");
+describe.each([
+  [loku, "watalappan-loku-203.prn", ["MFD", "EXP", "BATCH", "BARCODE"]],
+  [tati, "tati-dates-203.prn", ["MFD", "EXP", "BATCH"]],
+])("two-box label $name", (boxed, goldenFile, fields) => {
+  const label = buildLabel(boxed, round50, printer, fakeText);
+  it("has only its own fields, in two boxes on the same stock", () => {
+    const boxes = boxed.elements.filter((e) => e.type === "box");
     expect(boxes.map((b) => [b.widthMm, b.heightMm])).toEqual(Array(2).fill([29, 19]));
-    expect(loku.stockId).toBe(watalappan.stockId);
-    expect(loku.fields.map((f) => f.key)).toEqual(["MFD", "EXP", "BATCH", "BARCODE"]);
+    expect(boxed.stockId).toBe(watalappan.stockId);
+    expect(boxed.fields.map((f) => f.key)).toEqual(fields);
     expect(label.issues.filter((i) => i.level === "block")).toEqual([]);
   });
   it("blocks numbers too long for the boxes", () => {
     const record = { EXP: "2027.01.07", MFD: "2026.12.07", BATCH: "123456789", BARCODE: "12345678901" };
-    const text = messages(buildLabel(loku, round50, printer, fakeText, record)).join("\n");
+    const text = messages(buildLabel(boxed, round50, printer, fakeText, record)).join("\n");
     expect(text).toContain("longer than 8");
-    expect(text).toContain("longer than 10");
+    expect(text.includes("longer than 10")).toBe(fields.includes("BARCODE"));
   });
-  it("matches the golden file", () => golden("watalappan-loku-203.prn", tspl(label, printer, round50)));
+  it("matches the golden file", () => golden(goldenFile, tspl(label, printer, round50)));
   it("prints exactly what the preview shows", () => expectSameAsPreview(label));
 });
 

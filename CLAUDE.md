@@ -1,0 +1,47 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Status
+
+No application code exists yet: no `package.json`, build, lint or test setup. The source of truth is the build spec, [Spec/01. Requrement.md](Spec/01.%20Requrement.md) (the filename is misspelled and contains spaces, so quote it in shell commands). Read the relevant section before implementing anything; this file only summarises it.
+
+When milestone M1 scaffolds the project, replace this section with the real commands for dev, build, typecheck, lint, all tests and a single test.
+
+## What is being built
+
+A Windows 10/11 desktop app for designing barcode labels and printing them on TSC printers using TSPL, one at a time or in batches from Excel/CSV. The stack (spec section 2) is Electron + Vite, React, strict TypeScript, Tailwind, Konva, Zustand with Immer patches, Zod, `bwip-js`, `better-sqlite3`, SheetJS and `koffi`, tested with Vitest and Playwright. Install SheetJS from its official distribution, not the outdated npm `xlsx` package.
+
+## Working rules from the spec
+
+- Build the milestones in section 12 in order, and only start one when the previous one meets its acceptance criteria. **Stop after M1** for the user's hardware test.
+- After each milestone, run typecheck, lint and tests, then report what works and what does not.
+- Never claim that printing works on real hardware. The user runs those tests.
+- Ask before adding a major dependency or changing the data model (section 4).
+- If the spec conflicts with the TSC TSPL manual (linked in section 13), follow the manual and tell the user.
+- Section 14 lists open questions (printer model, dpi, real gaps, Code 39 vs 128, PDF417 content). Keep the assumed defaults as settings, and do not invent a PDF417 data format.
+
+## Architecture
+
+```
+Template + record -> resolve fields -> layout in printer dots -> DrawOp[] -> screen preview
+                                                                         -> TSPL Buffer
+```
+
+- **One `DrawOp[]` feeds both the preview and TSPL.** Neither may calculate its own sizes; this is what keeps the screen and the printed label the same.
+- `src/core` is pure TypeScript with no Electron, React or DOM imports. It holds units, model, data, layout, transform, TSPL and validation logic.
+- `src/main` owns the database, files, sockets and printing. `src/renderer` reaches them only through the typed API in `src/preload`, and main validates every IPC payload with Zod. Keep `contextIsolation` and `sandbox` on and `nodeIntegration` off.
+- Templates store millimetres. Conversion to dots happens only in `layout.ts`, and every `DrawOp` value is a whole dot.
+- `tests/golden/` holds the expected TSPL files.
+
+## Easy to get wrong
+
+- **Rotation (section 8):** `DrawOp` boxes describe the final box after rotation, but TSPL barcodes rotate around their start point, so the box must be converted to an anchor. Apply column and printer offsets after rotation.
+- **TSPL is binary:** build a `Buffer`, not a string, with CRLF line endings. `BITMAP` width is in bytes, and `BOX` takes end coordinates.
+- **Only Code 39 uses the printer's native `BARCODE` command.** Code 128, 2D codes, text and images are rendered by the app as bitmaps, with whole-dot modules and no anti-aliasing or scaling.
+- **Bitmap polarity** (`0` = black) is unconfirmed until the hardware test. Keep it in the single `BLACK_BIT` constant.
+- **Barcodes never stretch freely:** resizing changes the module width in whole dots.
+- **User data reaches TSPL only through the escaping function**, which also rejects control characters.
+- **Serial numbers** are reserved in a database transaction before sending and never reused, even after a failed print. Previews must not consume them, and reprints use the original stored values.
+- **Job status** says "Sent to printer", never "Printed". Do not retry automatically after a partial send, because it may print duplicates.
+- **Excel/CSV cells** are read as displayed text so that leading zeros survive.
